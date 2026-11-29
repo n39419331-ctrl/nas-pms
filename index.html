@@ -2705,6 +2705,12 @@ async function exportList(){if(ownMeta(S.cur,'pl'))return ownExport('pl');
  }catch(e){console.error(e);toast('Could not create the Excel file')}}
 
 /* Rent collection statement -> same Excel as the template */
+/* bold copies of cell styles (for CLOSING BALANCE rows): returns {oldStyleId:newBoldStyleId} */
+async function xlBoldXf(z,ids){let st=await z.file('xl/styles.xml').async('string');const fm=st.match(/<fonts count="(\d+)"[^>]*>([\s\S]*?)<\/fonts>/),xm=st.match(/<cellXfs count="(\d+)"[^>]*>([\s\S]*?)<\/cellXfs>/);if(!fm||!xm)return {};
+ const F=fm[2].match(/<font\/>|<font>[\s\S]*?<\/font>|<font [\s\S]*?<\/font>/g)||[],X=xm[2].match(/<xf [^>]*\/>|<xf [^>]*>[\s\S]*?<\/xf>/g)||[];const map={},addF=[],addX=[],fmap={};let nf=F.length,nx=X.length;
+ [...new Set(ids.map(String))].forEach(id=>{const xf=X[+id];if(!xf)return;const fid=+((xf.match(/fontId="(\d+)"/)||[])[1]||0);if(fmap[fid]==null){let ft=F[fid]||'<font/>';if(!/<b\/>/.test(ft))ft=ft==='<font/>'?'<font><b/></font>':ft.replace(/<font([^>]*)>/,'<font$1><b/>');addF.push(ft);fmap[fid]=nf++}
+  let nx2=/fontId="/.test(xf)?xf.replace(/fontId="\d+"/,'fontId="'+fmap[fid]+'"'):xf.replace('<xf ','<xf fontId="'+fmap[fid]+'" ');if(!/applyFont=/.test(nx2))nx2=nx2.replace('<xf ','<xf applyFont="1" ');addX.push(nx2);map[id]=nx++});
+ st=st.replace(fm[0],fm[0].replace(/<fonts count="\d+"/,'<fonts count="'+nf+'"').replace('</fonts>',addF.join('')+'</fonts>'));st=st.replace(/<cellXfs count="\d+"([^>]*)>([\s\S]*?)<\/cellXfs>/,(a,b2,c)=>'<cellXfs count="'+nx+'"'+b2+'>'+c+addX.join('')+'</cellXfs>');z.file('xl/styles.xml',st);return map}
 async function exportStatement(from,to){if(ownMeta(S.cur,'rc'))return ownExport('rc');
  try{const p=prop(),all=stmtSorted(p.id);let open=stmtOpen(p.id);
   const E=[];all.forEach(e=>{if(from&&e.date<from)open-=(+e.debit||0);else if(!to||e.date<=to)E.push(e)});
@@ -2716,10 +2722,10 @@ async function exportStatement(from,to){if(ownMeta(S.cur,'rc'))return ownExport(
   x=setCellVal(x,'B12',per);
   if(open)x=setCellVal(x,'I18',open,1);
   let bal=open;
-  let pr=18;
-  E.forEach((e,i)=>{const r=19+i,chg=(+e.debit||0)>0||e.close;bal=stmtStep(bal,e);const iCell=chg?`<c r="I${r}" s="9"><f>I${pr}-G${r}${e.close?'+H'+r:''}</f><v>${bal}</v></c>`:cS('I'+r,9,STARS);if(chg)pr=r;
-   const v=e.close?{desc:'CLOSING BALANCE',tenant:'',unit:'',method:'',chq:'',debit:0,credit:+e.credit||0}:stmtView(e);x=putRow(x,r,`<row r="${r}" spans="1:11">`+(e.date?cN('A'+r,16,xlDate(e.date)):`<c r="A${r}" s="16"/>`)+cS('B'+r,3,v.desc)+cS('C'+r,6,v.tenant)+cA('D'+r,7,v.unit)+cS('E'+r,7,v.method)+cS('F'+r,6,v.chq)+
-    cN('G'+r,4,v.debit)+cN('H'+r,8,v.credit)+iCell+`<c r="K${r}" s="14"/></row>`)});
+  let pr=18;const BX=E.some(e=>e.close)?await xlBoldXf(z,[16,3,6,7,4,8,9,14]):{},bs=(e,n)=>e.close&&BX[n]!=null?BX[n]:n;
+  E.forEach((e,i)=>{const r=19+i,chg=(+e.debit||0)>0||e.close;bal=stmtStep(bal,e);const iCell=chg?`<c r="I${r}" s="${bs(e,9)}"><f>I${pr}-G${r}${e.close?'+H'+r:''}</f><v>${bal}</v></c>`:cS('I'+r,9,STARS);if(chg)pr=r;
+   const v=e.close?{desc:'CLOSING BALANCE',tenant:'',unit:'',method:'',chq:'',debit:0,credit:+e.credit||0}:stmtView(e);x=putRow(x,r,`<row r="${r}" spans="1:11">`+(e.date?cN('A'+r,bs(e,16),xlDate(e.date)):`<c r="A${r}" s="16"/>`)+cS('B'+r,bs(e,3),v.desc)+cS('C'+r,bs(e,6),v.tenant)+cA('D'+r,bs(e,7),v.unit)+cS('E'+r,bs(e,7),v.method)+cS('F'+r,bs(e,6),v.chq)+
+    cN('G'+r,bs(e,4),v.debit)+cN('H'+r,bs(e,8),v.credit)+iCell+`<c r="K${r}" s="14"/></row>`)});
   const lastRow=Math.max(138,18+E.length);
   let w=await z.file('xl/workbook.xml').async('string');
   w=w.replace(/<calcPr[^>]*\/>/,'<calcPr calcId="191028" fullCalcOnLoad="1"/>');
@@ -2876,7 +2882,7 @@ function vStmt(){
   $('#stt').innerHTML='<tr><th>Date</th><th>Description</th><th>Tenant</th><th>Unit #</th><th>Payment method</th><th>Chq number</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th><th></th></tr>'+
    `<tr><td></td><td><b>OPENING BALANCE</b></td><td></td><td></td><td></td><td></td><td class="r">0.00</td><td class="r">0.00</td><td class="r">${fa2(open)}</td><td></td></tr>`+
    E.map(e=>{const chg=(+e.debit||0)>0||e.close;bal=stmtStep(bal,e);if(!hit(e))return '';shown++;db+=+e.debit||0;if(!e.close)cr+=+e.credit||0;
-    return `<tr><td>${fd(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.tenant)}</td><td>${esc(e.unit)}</td><td>${esc(e.method)}</td><td>${esc(e.chq)}</td><td class="r">${e.debit>0?fa2(e.debit):''}</td><td class="r">${e.credit>0?fa2(e.credit):''}</td><td class="r">${chg?fa2(bal):STARS}</td><td><button class="btn sm" data-e="${e.id}">Edit</button> <button class="btn sm danger" data-d="${e.id}">Delete</button></td></tr>`}).join('');
+    return `<tr${e.close?' style="font-weight:700"':''}><td>${fd(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.tenant)}</td><td>${esc(e.unit)}</td><td>${esc(e.method)}</td><td>${esc(e.chq)}</td><td class="r">${e.debit>0?fa2(e.debit):''}</td><td class="r">${e.credit>0?fa2(e.credit):''}</td><td class="r">${chg?fa2(bal):STARS}</td><td><button class="btn sm" data-e="${e.id}">Edit</button> <button class="btn sm danger" data-d="${e.id}">Delete</button></td></tr>`}).join('');
   $('#sSum').innerHTML=`<div class="stat"><b>${fa2(cr)}</b><span>Total credit (collected)</span></div><div class="stat"><b>${fa2(db)}</b><span>Total debit (our charges)</span></div><div class="stat"><b>${fa2(bal)}</b><span>Closing balance</span></div><div class="stat"><b>${q?shown+' / '+E.length:E.length}</b><span>${q?'Entries matching search':'Entries'}</span></div>`};
  draw();
  $('#sqi').oninput=e=>{sq=e.target.value;draw()};$('#sfi').onchange=e=>{sf=e.target.value;draw()};$('#sti').onchange=e=>{st=e.target.value;draw()};
@@ -3836,8 +3842,8 @@ async function ownBuild(pid,k,arg){const M=ownMeta(pid,k);const {z}=await ownSou
    if(!sh){const yearSheets=(await ownSheets(z)).filter(s=>/^\d{4}$/.test(s.name)).sort((a,b)=>a.name.localeCompare(b.name));const src=yearSheets[yearSheets.length-1]||SH[SH.length-1];sh={name:y,path:await ownClone(z,src.path,y)}}
    let x=await z.file(sh.path).async('string'),r=M.keep+1;const rows=[];if(M.sdate)x=setCellVal(x,M.sdate,fd(todayISO()));const ownTxt=M.pad?ownTxt2:ownTxt0;
    const CL=((S.settings.xlClose||{})[pid]||{})[k]||[];let ci=0;
-   if(k==='rc'){let pr=M.keep;const closeRow=c=>{const St=M.close;rows.push(`<row r="${r}" spans="1:9" ht="${St.ht}" customHeight="1">`+`<c r="A${r}" s="${St.A}"/><c r="B${r}" s="${St.B}"/>`+cS('C'+r,St.C,'CLOSING BALANCE')+`<c r="D${r}" s="${St.D}"/><c r="E${r}" s="${St.E}"/><c r="F${r}" s="${St.F}"/>`+cN('G'+r,St.G,c.debit)+cN('H'+r,St.H,0)+cN('I'+r,St.I,0)+'</row>');pr=r;r++};
-    L.forEach(e=>{while(ci<CL.length&&String(e.date)>CL[ci].after){if(CL[ci].after.slice(0,4)===y)closeRow(CL[ci]);ci++}if(e.close){closeRow({debit:+e.credit||0});return}const v=(o=>(e.kind!=='fee'&&/^prop\s*-/i.test(e.desc||'')?{...o,desc:e.desc}:o))(stmtView(e)),fee=e.kind==='fee'||e.src==='mtclose',rentRow=!fee&&!/insurance|^prop-\s*security deposit\s*$/i.test(v.desc),St=fee?M.fee:rentRow?M.rent:M.oth;
+   if(k==='rc'){let pr=M.keep;const BX=L.some(e=>e.close)?await xlBoldXf(z,Object.keys(M.close).filter(q=>q!=='ht').map(q=>M.close[q])):{};const closeRow=c=>{const St=c.bold?Object.fromEntries(Object.entries(M.close).map(([q,v])=>[q,q==='ht'||BX[v]==null?v:BX[v]])):M.close;rows.push(`<row r="${r}" spans="1:9" ht="${St.ht}" customHeight="1">`+`<c r="A${r}" s="${St.A}"/><c r="B${r}" s="${St.B}"/>`+cS('C'+r,St.C,'CLOSING BALANCE')+`<c r="D${r}" s="${St.D}"/><c r="E${r}" s="${St.E}"/><c r="F${r}" s="${St.F}"/>`+cN('G'+r,St.G,c.debit)+cN('H'+r,St.H,0)+cN('I'+r,St.I,0)+'</row>');pr=r;r++};
+    L.forEach(e=>{while(ci<CL.length&&String(e.date)>CL[ci].after){if(CL[ci].after.slice(0,4)===y)closeRow(CL[ci]);ci++}if(e.close){closeRow({debit:+e.credit||0,bold:1});return}const v=(o=>(e.kind!=='fee'&&/^prop\s*-/i.test(e.desc||'')?{...o,desc:e.desc}:o))(stmtView(e)),fee=e.kind==='fee'||e.src==='mtclose',rentRow=!fee&&!/insurance|^prop-\s*security deposit\s*$/i.test(v.desc),St=fee?M.fee:rentRow?M.rent:M.oth;
      let ten=v.tenant,un=v.unit;if(!fee&&!rentRow&&!ten&&un&&/insurance|deposit/i.test(v.desc)){ten='Flat no: '+un;un=''}
      const meth=fee?'':(/^transfer|bank/i.test(v.method||'')?'Transfer':String(v.method||'').toLowerCase());
      const I=fee?`<c r="I${r}" s="${St.I}"><f>I${pr}-G${r}</f></c>`:rentRow?cS('I'+r,St.I,M.stars||STARS):`<c r="I${r}" s="${St.I}"><f>I${pr}+H${r}</f></c>`;if(!rentRow)pr=r;
