@@ -2792,7 +2792,7 @@ const stmtChqOk=e=>{if(e.method!=='Cheque'||!e.chq||e.chq==='-')return true;cons
 const stmtSorted=pid=>S.stmt.entries.map((e,i)=>[e,i]).filter(([e])=>e.propId===pid&&stmtChqOk(e)).sort((a,b)=>String(a[0].date).localeCompare(String(b[0].date))||a[1]-b[1]).map(x=>x[0].kind==='rent'&&/parking/i.test(x[0].desc||'')?{...x[0],desc:'Parking'}:x[0]); // parking shows as just "Parking"
 const feePctOf=pid=>{const p=(S.properties||[]).find(x=>x.id===pid);return p&&p.feePct!==undefined&&p.feePct!==''&&p.feePct!==null?+p.feePct:+S.settings.feePct||0};
 function feeAmount(rent,pid){const s=S.settings,pp=(S.properties||[]).find(x=>x.id===(pid||S.cur))||{},base=rent*feePctOf(pid||S.cur)/100;if(pp.feeVat!==undefined&&pp.feeVat!==''&&pp.feeVat!==null){const v=base*(1+(+pp.feeVat||0)/100),c=Math.round(v*1e6)/1e6;return pp.feeRound==='down'?Math.floor(c*100+1e-7)/100:Math.round(c*100)/100}if(s.vatMode==='none')return Math.round(base*100)/100;return Math.round((s.vatMode==='excl'?base*(1+(+s.vatPct||0)/100):base)*100)/100}
-function feeDesc(pid){const s=S.settings,fp=feePctOf(pid||S.cur),pp=(S.properties||[]).find(x=>x.id===(pid||S.cur))||{};if(pp.feeVat!==undefined&&pp.feeVat!==''&&pp.feeVat!==null)return 'Management fee '+fp+'% + VAT '+(+pp.feeVat)+'%';if(s.vatMode==='none')return 'Management fee '+fp+'%';return 'Management fee '+fp+'%'+(s.vatMode==='excl'?' + VAT '+(+s.vatPct)+'%':' (incl. VAT '+(+s.vatPct)+'%)')}
+function feeDesc(pid){const s=S.settings,fp=feePctOf(pid||S.cur),pp=(S.properties||[]).find(x=>x.id===(pid||S.cur))||{};if(pp.feeLabel)return pp.feeLabel;if(pp.feeVat!==undefined&&pp.feeVat!==''&&pp.feeVat!==null)return 'Management fee '+fp+'% + VAT '+(+pp.feeVat)+'%';if(s.vatMode==='none')return 'Management fee '+fp+'%';return 'Management fee '+fp+'%'+(s.vatMode==='excl'?' + VAT '+(+s.vatPct)+'%':' (incl. VAT '+(+s.vatPct)+'%)')}
 function postRent(o){const g=uid(),base={propId:o.propId,grp:g,date:o.date,tenant:o.tenant,unit:String(o.unit),method:o.method,chq:o.chq&&o.chq!=='-'?o.chq:'',receiptNo:o.receiptNo||''};
  S.stmt.entries.push({...base,id:uid(),kind:'rent',desc:o.desc||'Rent',debit:0,credit:+o.amount});
  if(o.fee!==false&&feeAmount(+o.amount,o.propId)>0)S.stmt.entries.push({...base,id:uid(),kind:'fee',desc:feeDesc(o.propId),debit:feeAmount(+o.amount,o.propId),credit:0})}
@@ -4723,6 +4723,12 @@ const D5257={"U":[],"C":[],"RC":[],"MT":[]};
   S.expenses.push({id:uid(),propId:pid,date,unit,category:cat,desc:desc.replace(/^Prop-\s*/,''),vendor:notes,invNo:'',amount:deb||0,vat:0,credit:cr||0,method:'',chq:'',paidBy:'',status:'Paid',deductRC:false,files:[],xlDesc:desc,xlNotes:notes,mrNo:no||'',src:'xl5257'})});
  S.settings.d5257done=1;save();setTimeout(()=>toast('5257 loaded: '+U.length+' units, '+D5257.C.length+' cheques, '+D5257.RC.length+' rent collection lines, '+D5257.MT.length+' maintenance entries'),3000)})();
 const MX5257B=[];
+/* 5257: management fee is 2.5% + 5% VAT (= 2.625% of the rent), wording "Prop- Property Management Fee Transit" — like the office Excel; wrong fee lines (2% / 2.5%) are recalculated once */
+(function fee5257(){S.settings=S.settings||{};if(S.settings.fee5257)return;const pid=bldId('5257');const p=pid&&(S.properties||[]).find(x=>x.id===pid);if(!p)return;
+ p.feePct=2.5;p.feeVat=5;delete p.feeRound;p.feeLabel='Prop- Property Management Fee Transit';let n=0;const E=(S.stmt&&S.stmt.entries)||[];
+ E.filter(e=>e.propId===pid&&e.kind==='fee').forEach(f=>{const r=f.grp&&E.find(x=>x.grp===f.grp&&x.kind==='rent'&&x.propId===pid);if(!r||!(+r.credit>0))return;const want=feeAmount(+r.credit,pid);
+  if(Math.abs((+f.debit||0)-want)>0.005){f.debit=want;n++}if(/^management fee/i.test(String(f.desc||'')))f.desc=p.feeLabel});
+ S.settings.fee5257=1;save();if(n)setTimeout(()=>toast('5257 management fee set to 2.5% + 5% VAT — '+n+' fee line(s) corrected'),4500)})();
 (function mx5257b(){S.settings=S.settings||{};if(S.settings.mx5257b||!MX5257B.length)return;const pid=bldId('5257');if(!pid||!S.settings.d5257done){return}
  S.expenses=S.expenses||[];const ex=S.expenses.filter(e=>e.propId===pid),T=v=>String(v||'').replace(/\s+/g,' ').trim(),used=new Set();let n=0,m=0;
  MX5257B.forEach(([date,desc,notes,deb,cr,unit,no,cat])=>{let x=null;
