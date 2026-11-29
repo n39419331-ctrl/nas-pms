@@ -2872,12 +2872,12 @@ function vStmt(){
  bindTop();
  const draw=()=>{const all=stmtSorted(p.id);let open=stmtOpen(p.id);const E=[];
   all.forEach(e=>{if(sf&&e.date<sf)open-=(+e.debit||0);else if(!st||e.date<=st)E.push(e)});
-  let bal=open,db=0,shown=0;const q=sq.trim().toLowerCase(),hit=e=>!q||[e.desc,e.tenant,e.unit,e.method,e.chq,e.receiptNo,fd(e.date)].join(' ').toLowerCase().includes(q);
+  let bal=open,db=0,cr=0,shown=0;const q=sq.trim().toLowerCase(),hit=e=>!q||[e.desc,e.tenant,e.unit,e.method,e.chq,e.receiptNo,fd(e.date)].join(' ').toLowerCase().includes(q);
   $('#stt').innerHTML='<tr><th>Date</th><th>Description</th><th>Tenant</th><th>Unit #</th><th>Payment method</th><th>Chq number</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th><th></th></tr>'+
    `<tr><td></td><td><b>OPENING BALANCE</b></td><td></td><td></td><td></td><td></td><td class="r">0.00</td><td class="r">0.00</td><td class="r">${fa2(open)}</td><td></td></tr>`+
-   E.map(e=>{const chg=(+e.debit||0)>0;bal=stmtStep(bal,e);if(!hit(e))return '';shown++;db+=+e.debit||0;
+   E.map(e=>{const chg=(+e.debit||0)>0;bal=stmtStep(bal,e);if(!hit(e))return '';shown++;db+=+e.debit||0;cr+=+e.credit||0;
     return `<tr><td>${fd(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.tenant)}</td><td>${esc(e.unit)}</td><td>${esc(e.method)}</td><td>${esc(e.chq)}</td><td class="r">${e.debit>0?fa2(e.debit):''}</td><td class="r">${e.credit>0?fa2(e.credit):''}</td><td class="r">${chg?fa2(bal):STARS}</td><td><button class="btn sm" data-e="${e.id}">Edit</button> <button class="btn sm danger" data-d="${e.id}">Delete</button></td></tr>`}).join('');
-  $('#sSum').innerHTML=`<div class="stat"><b>${fa2(db)}</b><span>Total debit (our charges)</span></div><div class="stat"><b>${fa2(bal)}</b><span>Closing balance</span></div><div class="stat"><b>${q?shown+' / '+E.length:E.length}</b><span>${q?'Entries matching search':'Entries'}</span></div>`};
+  $('#sSum').innerHTML=`<div class="stat"><b>${fa2(cr)}</b><span>Total credit (collected)</span></div><div class="stat"><b>${fa2(db)}</b><span>Total debit (our charges)</span></div><div class="stat"><b>${fa2(bal)}</b><span>Closing balance</span></div><div class="stat"><b>${q?shown+' / '+E.length:E.length}</b><span>${q?'Entries matching search':'Entries'}</span></div>`};
  draw();
  $('#sqi').oninput=e=>{sq=e.target.value;draw()};$('#sfi').onchange=e=>{sf=e.target.value;draw()};$('#sti').onchange=e=>{st=e.target.value;draw()};
  $('#stt').onclick=e=>{const b=e.target.closest('button');if(!b)return;
