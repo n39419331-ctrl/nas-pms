@@ -2717,8 +2717,8 @@ async function exportStatement(from,to){if(ownMeta(S.cur,'rc'))return ownExport(
   if(open)x=setCellVal(x,'I18',open,1);
   let bal=open;
   let pr=18;
-  E.forEach((e,i)=>{const r=19+i,chg=(+e.debit||0)>0;bal=stmtStep(bal,e);const iCell=chg?`<c r="I${r}" s="9"><f>I${pr}-G${r}</f><v>${bal}</v></c>`:cS('I'+r,9,STARS);if(chg)pr=r;
-   const v=stmtView(e);x=putRow(x,r,`<row r="${r}" spans="1:11">`+(e.date?cN('A'+r,16,xlDate(e.date)):`<c r="A${r}" s="16"/>`)+cS('B'+r,3,v.desc)+cS('C'+r,6,v.tenant)+cA('D'+r,7,v.unit)+cS('E'+r,7,v.method)+cS('F'+r,6,v.chq)+
+  E.forEach((e,i)=>{const r=19+i,chg=(+e.debit||0)>0||e.close;bal=stmtStep(bal,e);const iCell=chg?`<c r="I${r}" s="9"><f>I${pr}-G${r}${e.close?'+H'+r:''}</f><v>${bal}</v></c>`:cS('I'+r,9,STARS);if(chg)pr=r;
+   const v=e.close?{desc:'CLOSING BALANCE',tenant:'',unit:'',method:'',chq:'',debit:0,credit:+e.credit||0}:stmtView(e);x=putRow(x,r,`<row r="${r}" spans="1:11">`+(e.date?cN('A'+r,16,xlDate(e.date)):`<c r="A${r}" s="16"/>`)+cS('B'+r,3,v.desc)+cS('C'+r,6,v.tenant)+cA('D'+r,7,v.unit)+cS('E'+r,7,v.method)+cS('F'+r,6,v.chq)+
     cN('G'+r,4,v.debit)+cN('H'+r,8,v.credit)+iCell+`<c r="K${r}" s="14"/></row>`)});
   const lastRow=Math.max(138,18+E.length);
   let w=await z.file('xl/workbook.xml').async('string');
@@ -2799,7 +2799,7 @@ function postRent(o){const g=uid(),base={propId:o.propId,grp:g,date:o.date,tenan
 function dropReceiptEntries(r){S.stmt.entries=S.stmt.entries.filter(e=>!(e.receiptNo===r.no&&e.propId===r.propId))}
 const STARS='*********';
 // Balance runs only on our charges (debits); rent received shows stars and is never totalled
-const stmtStep=(bal,e)=>(+e.debit||0)>0?Math.round((bal-(+e.debit||0))*100)/100:bal;
+const stmtStep=(bal,e)=>e.close?Math.round((bal+(+e.credit||0)-(+e.debit||0))*100)/100:(+e.debit||0)>0?Math.round((bal-(+e.debit||0))*100)/100:bal;
 let sf='',st=null,sq='';
 /* Rent Collection: import the office Rent Collection Excel (every year sheet) — from SharePoint or this computer. Adds missing lines, never deletes */
 function rcImportStart(){const p=prop(),o=modal(`<h3>Import Rent Collection Excel — ${esc(p.short||p.no)}</h3><p class="hint">Reads every year sheet of the office Rent Collection workbook and adds the lines the app doesn't have yet (with their management fee lines). Nothing in the app is deleted or changed without showing you first.</p>
@@ -2875,7 +2875,7 @@ function vStmt(){
   let bal=open,db=0,cr=0,shown=0;const q=sq.trim().toLowerCase(),hit=e=>!q||[e.desc,e.tenant,e.unit,e.method,e.chq,e.receiptNo,fd(e.date)].join(' ').toLowerCase().includes(q);
   $('#stt').innerHTML='<tr><th>Date</th><th>Description</th><th>Tenant</th><th>Unit #</th><th>Payment method</th><th>Chq number</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th><th></th></tr>'+
    `<tr><td></td><td><b>OPENING BALANCE</b></td><td></td><td></td><td></td><td></td><td class="r">0.00</td><td class="r">0.00</td><td class="r">${fa2(open)}</td><td></td></tr>`+
-   E.map(e=>{const chg=(+e.debit||0)>0;bal=stmtStep(bal,e);if(!hit(e))return '';shown++;db+=+e.debit||0;cr+=+e.credit||0;
+   E.map(e=>{const chg=(+e.debit||0)>0||e.close;bal=stmtStep(bal,e);if(!hit(e))return '';shown++;db+=+e.debit||0;if(!e.close)cr+=+e.credit||0;
     return `<tr><td>${fd(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.tenant)}</td><td>${esc(e.unit)}</td><td>${esc(e.method)}</td><td>${esc(e.chq)}</td><td class="r">${e.debit>0?fa2(e.debit):''}</td><td class="r">${e.credit>0?fa2(e.credit):''}</td><td class="r">${chg?fa2(bal):STARS}</td><td><button class="btn sm" data-e="${e.id}">Edit</button> <button class="btn sm danger" data-d="${e.id}">Delete</button></td></tr>`}).join('');
   $('#sSum').innerHTML=`<div class="stat"><b>${fa2(cr)}</b><span>Total credit (collected)</span></div><div class="stat"><b>${fa2(db)}</b><span>Total debit (our charges)</span></div><div class="stat"><b>${fa2(bal)}</b><span>Closing balance</span></div><div class="stat"><b>${q?shown+' / '+E.length:E.length}</b><span>${q?'Entries matching search':'Entries'}</span></div>`};
  draw();
@@ -3423,11 +3423,15 @@ function xlMtRef(e){return String(e.mrNo||e.invNo||'').replace(/^Receipt\s*/i,''
 function xlMtNotes(e){const r=xlMtRef(e);if(e.unit&&xlMtDesc(e)==='Prop- Flat maintenance')return 'Flat no: '+e.unit+(r?' ('+r+')':'');const v=String(e.vendor||'').trim();return v+(r?(v?' ':'')+'('+r+')':'')}
 const mtbRows=E=>{const L=E.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));let bal=0;
  return L.map(e=>{const d=expTotal(e),c=r2(+e.credit||0);bal=r2(bal-d+c);if(e.close)return {date:e.date,desc:'CLOSING BALANCE',notes:'',debit:d,credit:c,bal,close:1};return {date:e.date,desc:e.xlDesc!=null&&e.xlDesc!==''?e.xlDesc:xlMtDesc(e),notes:e.xlNotes!=null&&e.xlNotes!==''?e.xlNotes:xlMtNotes(e),debit:c&&!d?'':d,credit:c||'',bal}})};
+/* Rent Collection balance on a date (same as the Rent Collection screen / Excel) */
+function rcBalAt(pid,d){let b=stmtOpen(pid);stmtSorted(pid).forEach(e=>{if(String(e.date||'')<=d)b=stmtStep(b,e)});return Math.round(b*100)/100}
 /* Closing balance: one line that brings the maintenance balance to 0.00 (like the office Excel CLOSING BALANCE row) */
 function mtCloseForm(){const pid=S.cur;let dt=todayISO();const balAt=d=>{let b=0;(S.expenses||[]).filter(e=>e.propId===pid&&String(e.date||'')<=d).forEach(e=>{b=r2(b-expTotal(e)+r2(+e.credit||0))});return b};
- const o=modal(`<h3>Closing balance</h3><div class="grid g2"><div><label>Closing date</label><input type="date" id="mcd" value="${dt}"></div><div><label>Balance on that date</label><input id="mcb" disabled></div></div><p class="hint" id="mch"></p>`,()=>{const d=$('#mcd',o).value;if(!d){toast('Choose the date');return false}const b=balAt(d);if(!b){toast('The balance is already 0.00');return false}
+ const o=modal(`<h3>Closing balance</h3><div class="grid g2"><div><label>Closing date</label><input type="date" id="mcd" value="${dt}"></div><div><label>Balance on that date</label><input id="mcb" disabled></div></div><p class="hint" id="mch"></p><div id="mcrc" style="border:1px solid var(--line);border-radius:9px;padding:10px;margin-top:6px"><label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px"><input type="checkbox" id="mcR" checked style="width:auto"> <b>Also in Rent Collection</b></label><div class="hint" id="mcrh" style="margin:6px 0"></div><label>Rent Collection description</label><input id="mcrd" value="Prop- Transfer to maintenance account"></div>`,()=>{const d=$('#mcd',o).value;if(!d){toast('Choose the date');return false}const b=balAt(d);if(!b){toast('The balance is already 0.00');return false}
+  if(b<0&&$('#mcR',o).checked){const amt=r2(-b),E=S.stmt.entries=S.stmt.entries||[],rd=$('#mcrd',o).value.trim()||'Prop- Transfer to maintenance account';E.push({id:uid(),grp:uid(),propId:pid,kind:'other',date:d,desc:rd,tenant:'',unit:'',method:'',chq:'',debit:amt,credit:0,src:'mtclose'});
+   const rb=rcBalAt(pid,d);if(rb<0)E.push({id:uid(),grp:uid(),propId:pid,kind:'close',close:1,date:d,desc:'CLOSING BALANCE',tenant:'',unit:'',method:'',chq:'',debit:0,credit:r2(-rb),src:'mtclose'})}
   S.expenses.push({id:uid(),propId:pid,date:d,unit:'',category:'Closing Balance',desc:'CLOSING BALANCE',vendor:'',invNo:'',amount:b>0?b:0,vat:0,credit:b<0?-b:0,method:'',chq:'',paidBy:'',status:'Paid',close:1,xlDesc:'CLOSING BALANCE',xlNotes:'',files:[]});save();render();toast('Closing balance added on '+fd(d)+' — balance is now 0.00')},'Add closing balance');
- const up=()=>{const d=$('#mcd',o).value,b=d?balAt(d):0;$('#mcb',o).value=fa2(b);$('#mch',o).innerHTML=b?`A <b>CLOSING BALANCE</b> line of <b>${fa2(Math.abs(b))}</b> goes in the <b>${b<0?'Credit':'Debit'}</b> column on ${fd(d)}, so the balance becomes <b>0.00</b>.`:'The balance is already 0.00.'};$('#mcd',o).oninput=up;up()}
+ const up=()=>{const d=$('#mcd',o).value,b=d?balAt(d):0;$('#mcb',o).value=fa2(b);{const rb=d&&b<0?r2(rcBalAt(pid,d)+b):0;$('#mcrc',o).style.display=b<0?'':'none';$('#mcrh',o).innerHTML=b<0?`Adds <b>${fa2(-b)}</b> as a <b>Debit</b> in Rent Collection on ${fd(d)}, then a <b>CLOSING BALANCE</b> line of <b>${fa2(-rb)}</b> so Rent Collection is <b>0.00</b> (also in its Excel).`:''}$('#mch',o).innerHTML=b?`A <b>CLOSING BALANCE</b> line of <b>${fa2(Math.abs(b))}</b> goes in the <b>${b<0?'Credit':'Debit'}</b> column on ${fd(d)}, so the balance becomes <b>0.00</b>.`:'The balance is already 0.00.'};$('#mcd',o).oninput=up;up()}
 const mtbPeriod=R=>{const a=ef||(R[0]&&R[0].date)||'',b=et||(R.length?R[R.length-1].date:'')||'';return {a,b,txt:a||b?fd(a)+' - '+fd(b):''}};
 async function exportExp(E){if(ownMeta(S.cur,'mt'))return ownExport('mt',E);try{const p=prop(),R=mtbRows(E),P=mtbPeriod(R);
  const z=await JSZip.loadAsync(tplBytes('a_tpl_mt'));let x=await z.file('xl/worksheets/sheet1.xml').async('string');
@@ -3833,7 +3837,7 @@ async function ownBuild(pid,k,arg){const M=ownMeta(pid,k);const {z}=await ownSou
    let x=await z.file(sh.path).async('string'),r=M.keep+1;const rows=[];if(M.sdate)x=setCellVal(x,M.sdate,fd(todayISO()));const ownTxt=M.pad?ownTxt2:ownTxt0;
    const CL=((S.settings.xlClose||{})[pid]||{})[k]||[];let ci=0;
    if(k==='rc'){let pr=M.keep;const closeRow=c=>{const St=M.close;rows.push(`<row r="${r}" spans="1:9" ht="${St.ht}" customHeight="1">`+`<c r="A${r}" s="${St.A}"/><c r="B${r}" s="${St.B}"/>`+cS('C'+r,St.C,'CLOSING BALANCE')+`<c r="D${r}" s="${St.D}"/><c r="E${r}" s="${St.E}"/><c r="F${r}" s="${St.F}"/>`+cN('G'+r,St.G,c.debit)+cN('H'+r,St.H,0)+cN('I'+r,St.I,0)+'</row>');pr=r;r++};
-    L.forEach(e=>{while(ci<CL.length&&String(e.date)>CL[ci].after){if(CL[ci].after.slice(0,4)===y)closeRow(CL[ci]);ci++}const v=(o=>(e.kind!=='fee'&&/^prop\s*-/i.test(e.desc||'')?{...o,desc:e.desc}:o))(stmtView(e)),fee=e.kind==='fee',rentRow=!fee&&!/insurance|^prop-\s*security deposit\s*$/i.test(v.desc),St=fee?M.fee:rentRow?M.rent:M.oth;
+    L.forEach(e=>{while(ci<CL.length&&String(e.date)>CL[ci].after){if(CL[ci].after.slice(0,4)===y)closeRow(CL[ci]);ci++}if(e.close){closeRow({debit:+e.credit||0});return}const v=(o=>(e.kind!=='fee'&&/^prop\s*-/i.test(e.desc||'')?{...o,desc:e.desc}:o))(stmtView(e)),fee=e.kind==='fee'||e.src==='mtclose',rentRow=!fee&&!/insurance|^prop-\s*security deposit\s*$/i.test(v.desc),St=fee?M.fee:rentRow?M.rent:M.oth;
      let ten=v.tenant,un=v.unit;if(!fee&&!rentRow&&!ten&&un&&/insurance|deposit/i.test(v.desc)){ten='Flat no: '+un;un=''}
      const meth=fee?'':(/^transfer|bank/i.test(v.method||'')?'Transfer':String(v.method||'').toLowerCase());
      const I=fee?`<c r="I${r}" s="${St.I}"><f>I${pr}-G${r}</f></c>`:rentRow?cS('I'+r,St.I,M.stars||STARS):`<c r="I${r}" s="${St.I}"><f>I${pr}+H${r}</f></c>`;if(!rentRow)pr=r;
