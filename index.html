@@ -1110,8 +1110,8 @@ pico.instantiate_detection_memory = function(size) {
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
  try{var r=indexedDB.open('nas_pms_state',1);r.onupgradeneeded=function(){r.result.createObjectStore('s')};r.onerror=go;
   r.onsuccess=function(){try{var q=r.result.transaction('s','readonly').objectStore('s').get(KEY);q.onsuccess=function(){var v=q.result,ls=null,lt=0;try{ls=localStorage.getItem(KEY);lt=+localStorage.getItem(KEY+'_ts')||0}catch(_){}
-    if(v&&v.json&&(!ls||v.ts>lt))window.__BOOT_S=v.json;r.result.close();go()};q.onerror=go}catch(e){go()}}}catch(e){go()}
- setTimeout(go,5000)})();</script><script type="text/plain" id="appMain">
+    if(v&&v.json&&(!ls||v.ts>lt)){window.__BOOT_S=v.json;window.__BOOT_TS=v.ts||0}else window.__BOOT_TS=lt||0;r.result.close();go()};q.onerror=go}catch(e){go()}}}catch(e){go()}
+ setTimeout(function(){if(!done)document.body.insertAdjacentHTML('beforeend','<div id="bootWait" style="position:fixed;inset:auto 0 0 0;padding:10px;text-align:center;background:#fffbe6;font:14px sans-serif">Loading your data…</div>')},4000)})();</script><script type="text/plain" id="appMain">
 /* Claude link: send file downloads through the viewer's save prompt (GitHub/normal browsers download as usual) */
 (function dlBridge(){let DL=null;try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
  const take=a=>{if(!DL||!a||a.tagName!=='A'||!a.hasAttribute('download'))return false;const href=a.href||'';if(!/^(blob:|data:)/.test(href))return false;
@@ -1161,11 +1161,18 @@ function load0(){try{S=JSON.parse(window.__BOOT_S||localStorage.getItem(KEY))}ca
   if(!S||!S.properties){S={properties:JSON.parse(JSON.stringify(SEED.properties)),units:JSON.parse(JSON.stringify(SEED.units)),receipts:[],cheques:[],settings:{printBy:'Nour Aldain Saleh general maintenance & property management'},cur:SEED.properties[0].id};save()}
   if(!S.tenants){S.tenants=[];for(const pid in S.units)(S.units[pid]||[]).forEach(u=>{if(u.tenant&&u.tenant.trim())S.tenants.push({id:uid(),propId:pid,unit:String(u.unit),name:u.tenant.trim(),eid:'',nationality:'',dob:'',gender:'',eidExpiry:'',mobile:u.phone?String(u.phone):'',email:'',passport:'',notes:'',files:[]})});save()}}
 /* storage: the data is kept in IndexedDB (large, no 5 MB limit) and also in localStorage while it fits */
-const ST={t:null,j:null,ts:0,warned:false};
+const ST={t:null,j:null,ts:0,warned:false,mine:+(window.__BOOT_TS||0),stale:false};
+/* one data, many tabs: a tab never saves over newer data saved by another tab/window of the app (that was losing new tenants, cheques…) */
+try{ST.bc=new BroadcastChannel('nas_pms_state');ST.bc.onmessage=m=>{const t=m.data&&+m.data.ts;if(t&&t>ST.mine)stPull(t)}}catch(_){}
+/* another tab saved: take its data here too (no reload) — only if this tab has nothing unsaved */
+function stPull(t){if(ST.j){stStale();return}if(document.querySelector('.ov')){clearTimeout(ST.pt);ST.pt=setTimeout(()=>stPull(t),1500);return}new Promise((res,rej)=>{const r=indexedDB.open('nas_pms_state',1);r.onerror=rej;r.onsuccess=()=>{const g=r.result.transaction('s').objectStore('s').get(KEY);g.onsuccess=()=>{r.result.close();res(g.result)};g.onerror=rej}}).then(v=>{if(!v||!v.json||v.ts<=ST.mine)return;if(ST.j){stStale();return}
+ try{S=JSON.parse(v.json);ST.mine=v.ts;ST.lastJ=v.json;render()}catch(e){stStale(true)}}).catch(()=>stStale(true))}
+function stStale(other){if(ST.stale)return;ST.stale=true;ST.j=null;clearTimeout(ST.t);try{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center';
+ d.innerHTML='<div style="background:#fff;color:#111;border-radius:12px;padding:22px 26px;max-width:420px;font:15px/1.5 sans-serif"><b>The app was updated in another tab or window.</b><br>This tab is reloading to show the latest data'+(other?'.':' — the last change made in this tab was not saved, please do it again.')+'</div>';document.body.appendChild(d)}catch(_){}setTimeout(()=>location.reload(),2500)}
 function stIdb(fn){return new Promise((res,rej)=>{const r=indexedDB.open('nas_pms_state',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=()=>rej(r.error);r.onsuccess=()=>{try{const tx=r.result.transaction('s','readwrite');fn(tx.objectStore('s'));tx.oncomplete=()=>{r.result.close();res()};tx.onerror=()=>rej(tx.error)}catch(e){rej(e)}}})}
-function stFlush(){if(!ST.j)return;const j=ST.j,ts=ST.ts;ST.j=null;clearTimeout(ST.t);stIdb(o=>o.put({json:j,ts},KEY)).catch(e=>{console.error(e);if(!ST.warned){ST.warned=true;toast('Could not save in this browser — use Backup')}})}
-function stStore(j){const ts=Date.now();try{localStorage.setItem(KEY,j);localStorage.setItem(KEY+'_ts',String(ts))}catch(e){try{localStorage.removeItem(KEY);localStorage.setItem(KEY+'_ts','0')}catch(_){}}
- ST.j=j;ST.ts=ts;clearTimeout(ST.t);ST.t=setTimeout(stFlush,250)}
+function stFlush(){if(!ST.j||ST.stale)return;const j=ST.j,ts=ST.ts;ST.j=null;clearTimeout(ST.t);stIdb(o=>o.put({json:j,ts},KEY)).then(()=>{try{ST.bc&&ST.bc.postMessage({ts})}catch(_){}}).catch(e=>{console.error(e);if(!ST.warned){ST.warned=true;toast('Could not save in this browser — use Backup')}})}
+function stStore(j){if(ST.stale||j===ST.lastJ)return;let lt=0;try{lt=+localStorage.getItem(KEY+'_ts')||0}catch(_){}if(lt>ST.mine){stStale();return}const ts=Math.max(Date.now(),ST.mine+1);try{localStorage.setItem(KEY,j);localStorage.setItem(KEY+'_ts',String(ts))}catch(e){try{localStorage.removeItem(KEY);localStorage.setItem(KEY+'_ts',String(ts))}catch(_){}}
+ ST.mine=ts;ST.lastJ=j;ST.j=j;ST.ts=ts;clearTimeout(ST.t);ST.t=setTimeout(stFlush,250)}
 addEventListener('pagehide',stFlush);addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stFlush()});
 function save(){stStore(JSON.stringify(S))}
 const $=(s,r=document)=>r.querySelector(s);
