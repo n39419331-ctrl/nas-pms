@@ -1709,7 +1709,7 @@ function rReg(){
         const s=+String(r.no).split('-').pop();p.freed=p.freed||[];if(!isNaN(s))p.freed.push(s);
         while(p.freed.includes(p.nextReceipt-1)){p.freed=p.freed.filter(x=>x!==p.nextReceipt-1);p.nextReceipt--}
         save();render();toast('Deleted '+r.no+' · next receipt no '+nextNo(p))}}
-    if(b.dataset.v){const r=S.receipts.find(x=>x.id===b.dataset.v);if(confirm('Void receipt '+r.no+'? The number is kept and cannot be reused.')){r.void=true;recalcDeposit(r.propId,r.unit,r.payer);dropReceiptEntries(r);S.cheques.filter(c=>c.receiptNo===r.no).forEach(c=>c.status='Returned');save();render()}}};
+    if(b.dataset.v){const r=S.receipts.find(x=>x.id===b.dataset.v);if(confirm('Void receipt '+r.no+'? The number is kept and cannot be reused.')){r.void=true;recalcDeposit(r.propId,r.unit,r.payer);dropReceiptEntries(r);save();render()}}};
 }
 
 /* ---------- cheques ---------- */
