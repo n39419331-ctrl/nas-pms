@@ -1567,6 +1567,7 @@ function rNew(){
     <div><label>Amount (AED)</label><input type="number" data-i="${i}" data-f="amount" value="${l.amount}"></div>
     <div><label>Cheque number</label><input data-i="${i}" data-f="chq" value="${esc(l.chq)}" placeholder="-" ${l.mode==='Cheque'?'':'disabled'}></div>
     <div><label>Payment date</label><input type="date" data-i="${i}" data-f="pdate" value="${l.pdate}"></div>
+    <div><label title="Amount that goes to Rent Collection. Empty = same as the receipt amount">Rent Collection amount</label><input type="number" step="0.01" data-i="${i}" data-f="rcAmt" value="${l.rcAmt==null?'':esc(l.rcAmt)}" placeholder="same as receipt"></div>
     ${l.mode==='Cheque'?`<div style="grid-column:1/-1"><label>Bank</label><input data-i="${i}" data-f="bank" list="uaeBanks" value="${esc(l.bank||'')}" placeholder="Pick or type the bank"></div>`:''}</div>
     <div style="margin-top:6px;display:flex;gap:6px"><button class="btn sm" data-cp="${i}" type="button">Copy row</button>${d.lines.length>1?`<button class="btn sm danger" data-rm="${i}" type="button">Remove line</button>`:''}</div></div>`).join('')};
   /* fee lines are picked by you (no automatic Tenancy Contract / Cheque Handling fee) */
@@ -1643,16 +1644,16 @@ function rNew(){
     if(!/^\d{1,9}$/.test(serial)||+serial<1){toast('Receipt number must be digits only');return null}
     if(S.receipts.some(x=>x.propId===p.id&&x.no===p.short+'-'+(+serial)&&x.id!==d.editId)){toast('Receipt '+p.short+'-'+(+serial)+' already exists — choose another number');return null}
     const old=d.editId&&S.receipts.find(x=>x.id===d.editId);
-    const r={id:old?old.id:uid(),cStart:d.cStart||'',cEnd:d.cEnd||'',cAmt:d.cAmt||'',chqFiles:d.chqFiles||[],stamp:d.stamp!==false,details:d.details,note:d.note,invId:d.invId||'',invItems:d.invItems||[],no:p.short+'-'+(+serial),propId:p.id,date:d.date,payer:d.payer.trim(),unit:d.unit.trim(),unitType:d.unitType.trim(),lines:d.lines.map(l=>({...l,amount:+l.amount,chq:l.mode==='Cheque'?(l.chq.trim()||'-'):'-'})),void:false,created:old?old.created:Date.now()};
+    const r={id:old?old.id:uid(),cStart:d.cStart||'',cEnd:d.cEnd||'',cAmt:d.cAmt||'',chqFiles:d.chqFiles||[],stamp:d.stamp!==false,details:d.details,note:d.note,invId:d.invId||'',invItems:d.invItems||[],no:p.short+'-'+(+serial),propId:p.id,date:d.date,payer:d.payer.trim(),unit:d.unit.trim(),unitType:d.unitType.trim(),lines:d.lines.map(l=>{const o={...l,amount:+l.amount,chq:l.mode==='Cheque'?(l.chq.trim()||'-'):'-'};if(o.rcAmt===''||o.rcAmt==null||isNaN(+o.rcAmt)||+o.rcAmt===+o.amount)delete o.rcAmt;else o.rcAmt=+o.rcAmt;return o}),void:false,created:old?old.created:Date.now()};
     const ocNo=old?old.no:r.no;let oc=S.cheques.filter(c=>c.receiptNo===ocNo&&c.propId===p.id);S.cheques=S.cheques.filter(c=>!(c.receiptNo===ocNo&&c.propId===p.id));if(old){dropReceiptEntries(old);S.receipts=S.receipts.map(x=>x.id===old.id?r:x)}else S.receipts.push(r);
     const ocUsed=new Set();r.lines.forEach(l=>{if(l.mode!=='Cheque'){delete l.rcLater;return}const m=oc.find(c=>!ocUsed.has(c)&&c.chqNo===l.chq&&+c.amount===+l.amount);if(m)ocUsed.add(m);if(m&&!m.rcLater)delete l.rcLater;else l.rcLater=1});ocUsed.clear();
     p.nextReceipt=Math.max(p.nextReceipt,+serial+1);
     const isOwner=/^owner$/i.test(String(r.unit).trim()); // owner receipt: saved and printed only
     if(!isOwner)recalcDeposit(p.id,r.unit,r.payer);if(old&&(String(old.unit)!==String(r.unit)||norm(old.payer)!==norm(r.payer)))recalcDeposit(p.id,old.unit,old.payer);
-    if(!isOwner)r.lines.filter(l=>!l.rcLater&&(/^rent(al)?\b|parking/i.test(l.desc)||(l.toRC&&!/security deposit/i.test(l.desc)))).forEach(l=>postRent({propId:p.id,desc:l.desc,date:l.pdate,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:l.amount,receiptNo:r.no}));
-    if(!isOwner)r.lines.filter(l=>!l.rcLater&&/security deposit/i.test(l.desc)&&+l.amount>0).forEach(l=>postRent({propId:p.id,desc:String(l.desc).replace(/\s*\(?\s*refundable[^)]*\)?/i,'').trim(),date:l.pdate,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:l.amount,receiptNo:r.no,fee:false})); // security deposit: no 2% fee
+    if(!isOwner)r.lines.filter(l=>!l.rcLater&&(/^rent(al)?\b|parking/i.test(l.desc)||(l.toRC&&!/security deposit/i.test(l.desc)))).forEach(l=>postRent({propId:p.id,desc:l.desc,date:l.pdate,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:rcA(l),receiptNo:r.no}));
+    if(!isOwner)r.lines.filter(l=>!l.rcLater&&/security deposit/i.test(l.desc)&&+l.amount>0).forEach(l=>postRent({propId:p.id,desc:String(l.desc).replace(/\s*\(?\s*refundable[^)]*\)?/i,'').trim(),date:l.pdate,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:rcA(l),receiptNo:r.no,fee:false})); // security deposit: no 2% fee
     /* parking contracts are no longer made automatically */
-    if(!isOwner)r.lines.filter(l=>l.mode==='Cheque').forEach(l=>{const m=oc.find(c=>!ocUsed.has(c)&&c.chqNo===l.chq&&+c.amount===+l.amount);if(m)ocUsed.add(m);S.cheques.push({...(l.rcLater?{rcLater:1,rcPosted:0}:{}),id:m?m.id:uid(),propId:p.id,chqNo:l.chq,bank:l.bank||(m&&m.bank)||'',payer:r.payer,unit:r.unit,amount:l.amount,chqDate:l.pdate,receivedDate:r.date,receiptNo:r.no,status:m?m.status:'Received',depositDate:m?m.depositDate:'',clearedDate:m?m.clearedDate:'',...(m&&m.depFiles?{depFiles:m.depFiles}:{}),...(l.toRC?{toRC:1}:{}),note:l.desc})});
+    if(!isOwner)r.lines.filter(l=>l.mode==='Cheque').forEach(l=>{const m=oc.find(c=>!ocUsed.has(c)&&c.chqNo===l.chq&&+c.amount===+l.amount);if(m)ocUsed.add(m);S.cheques.push({...(l.rcLater?{rcLater:1,rcPosted:0}:{}),id:m?m.id:uid(),propId:p.id,chqNo:l.chq,bank:l.bank||(m&&m.bank)||'',payer:r.payer,unit:r.unit,amount:l.amount,chqDate:l.pdate,receivedDate:r.date,receiptNo:r.no,status:m?m.status:'Received',depositDate:m?m.depositDate:'',clearedDate:m?m.clearedDate:'',...(m&&m.depFiles?{depFiles:m.depFiles}:{}),...(l.toRC?{toRC:1}:{}),...(rcA(l)!==+l.amount?{rcAmt:rcA(l)}:{}),note:l.desc})});
     {const gone=oc.filter(c=>!ocUsed.has(c)).map(c=>c.id);if(gone.length)S.stmt.entries=(S.stmt.entries||[]).filter(e=>!gone.includes(e.chqId)&&!gone.includes(e.setOf))} // cheques removed from the receipt are removed from the Cheques section too
     (d._newFiles||[]).filter(f=>r.chqFiles.some(x=>x.id===f.id)).forEach(f=>IDB.put(f).catch(()=>toast('Could not store the cheque copy in this browser')));
     S.cheques.filter(c=>c.receiptNo===r.no&&c.propId===p.id).forEach(c=>{c.files=r.chqFiles.map(f=>f.id);if(d.cStart){c.cStart=d.cStart;c.cEnd=d.cEnd||'';c.cAmt=d.cAmt||''}});
@@ -2862,6 +2863,8 @@ const stmtSorted=pid=>S.stmt.entries.map((e,i)=>[e,i]).filter(([e])=>e.propId===
 const feePctOf=pid=>{const p=(S.properties||[]).find(x=>x.id===pid);return p&&p.feePct!==undefined&&p.feePct!==''&&p.feePct!==null?+p.feePct:+S.settings.feePct||0};
 function feeAmount(rent,pid){const s=S.settings,pp=(S.properties||[]).find(x=>x.id===(pid||S.cur))||{},base=rent*feePctOf(pid||S.cur)/100;if(pp.feeVat!==undefined&&pp.feeVat!==''&&pp.feeVat!==null){const v=base*(1+(+pp.feeVat||0)/100),c=Math.round(v*1e6)/1e6;return pp.feeRound==='down'?Math.floor(c*100+1e-7)/100:Math.round(c*100)/100}if(s.vatMode==='none')return Math.round(base*100)/100;return Math.round((s.vatMode==='excl'?base*(1+(+s.vatPct||0)/100):base)*100)/100}
 function feeDesc(pid){const s=S.settings,fp=feePctOf(pid||S.cur),pp=(S.properties||[]).find(x=>x.id===(pid||S.cur))||{};if(pp.feeLabel)return pp.feeLabel;if(pp.feeVat!==undefined&&pp.feeVat!==''&&pp.feeVat!==null)return 'Management fee '+fp+'% + VAT '+(+pp.feeVat)+'%';if(s.vatMode==='none')return 'Management fee '+fp+'%';return 'Management fee '+fp+'%'+(s.vatMode==='excl'?' + VAT '+(+s.vatPct)+'%':' (incl. VAT '+(+s.vatPct)+'%)')}
+/* a receipt line can carry a separate Rent Collection amount (rcAmt); empty = same as the receipt amount */
+const rcA=l=>(l&&l.rcAmt!==undefined&&l.rcAmt!==null&&l.rcAmt!==''&&!isNaN(+l.rcAmt))?+l.rcAmt:+l.amount;
 function postRent(o){const g=uid(),base={propId:o.propId,grp:g,date:o.date,tenant:o.tenant,unit:String(o.unit),method:o.method,chq:o.chq&&o.chq!=='-'?o.chq:'',receiptNo:o.receiptNo||''};
  S.stmt.entries.push({...base,id:uid(),kind:'rent',desc:o.desc||'Rent',debit:0,credit:+o.amount});
  if(o.fee!==false&&feeAmount(+o.amount,o.propId)>0)S.stmt.entries.push({...base,id:uid(),kind:'fee',desc:feeDesc(o.propId),debit:feeAmount(+o.amount,o.propId),credit:0})}
@@ -2980,7 +2983,7 @@ function stmtForm(en){
    /* keep the receipt in step, so re-saving the receipt doesn't undo this change */
    if(en.kind==='rent'){S.stmt.entries.filter(x=>x.grp===en.grp&&x.kind==='fee').forEach(x=>{x.method=en.method;x.chq=en.chq});
     const r=en.receiptNo&&S.receipts.find(x=>x.no===en.receiptNo&&x.propId===en.propId);
-    if(r){const l=r.lines.find(l=>l.desc===old.desc&&+l.amount===+old.credit&&(l.mode===old.method||!old.method));if(l){l.mode=en.method;l.chq=en.method==='Cheque'?(en.chq||l.chq):'';if(en.method!=='Cheque')l.bank='';l.amount=+en.credit;l.desc=en.desc;l.pdate=en.date}}}}
+    if(r){const l=r.lines.find(l=>l.desc===old.desc&&rcA(l)===+old.credit&&(l.mode===old.method||!old.method));if(l){l.mode=en.method;l.chq=en.method==='Cheque'?(en.chq||l.chq):'';if(en.method!=='Cheque')l.bank='';if(rcA(l)!==+l.amount)l.rcAmt=+en.credit;else l.amount=+en.credit;l.desc=en.desc;l.pdate=en.date}}}}
   else{if(+n.credit>0&&$('#sfee',ov).checked&&/rent/i.test(n.desc))postRent({propId:p.id,date:n.date,tenant:n.tenant,unit:n.unit,method:n.method,chq:n.chq,amount:+n.credit,desc:n.desc});else S.stmt.entries.push({...n,debit:+n.debit||0,credit:+n.credit||0,kind:'other',grp:uid()})}
   save();render();toast('Saved')});
  const us=$('select[data-k=unit]',o);us.onchange=()=>{const u=U.find(x=>String(x.unit)===us.value);if(u&&u.tenant)$('[data-k=tenant]',o).value=u.tenant};
@@ -4640,8 +4643,8 @@ load();render();backfillPhotos();aiInit();
  (S.cheques||[]).forEach(c=>{if(c.propId==='P-891'&&B[c.chqNo]&&!c.bank){c.bank=B[c.chqNo];ch=1}});if(ch)save();})();
 /* receipts saved before parking was posted to Rent Collection: add the missing parking entries (same as saving the receipt now) */
 (function backfillParkingStmt(){let n=0;(S.receipts||[]).forEach(r=>{if(r.void||!r.lines||/^owner$/i.test(String(r.unit).trim()))return;const rt=((S.settings||{}).rcRepTo||{})[r.propId];r.lines.filter(l=>!l.rcLater&&/parking/i.test(l.desc)&&!(rt&&String(l.pdate||r.date)<=rt)).forEach(l=>{
-  const has=S.stmt.entries.some(e=>e.propId===r.propId&&e.receiptNo===r.no&&e.kind==='rent'&&e.desc===l.desc&&+e.credit===+l.amount);
-  if(!has){postRent({propId:r.propId,desc:l.desc,date:l.pdate||r.date,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:l.amount,receiptNo:r.no});n++}})});if(n)save()})();
+  const has=S.stmt.entries.some(e=>e.propId===r.propId&&e.receiptNo===r.no&&e.kind==='rent'&&e.desc===l.desc&&(+e.credit===+l.amount||+e.credit===rcA(l)));
+  if(!has){postRent({propId:r.propId,desc:l.desc,date:l.pdate||r.date,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:rcA(l),receiptNo:r.no});n++}})});if(n)save()})();
 (function repairLeaseHistory(){let ch=0;(S.tenants||[]).forEach(t=>{if(!tenantCurrent(t)||!(t.leases||[]).length)return;const u=units(t.propId).find(x=>String(x.unit)===String(t.unit));if(!u||!u.start)return;
   if(u.end&&u.end<u.start){const c=t.leases.find(l=>l.end===u.end&&l.start&&l.start<u.end);if(c){u.start=c.start;if(c.tawthiq!=null)u.tawthiq=c.tawthiq;ch=1}}
   const keep=t.leases.filter(l=>!(l.start&&l.start>=u.start));if(keep.length!==t.leases.length){t.leases=keep;ch=1}});if(ch)save()})();
@@ -4658,14 +4661,14 @@ const b=S.stmt.entries.length;S.stmt.entries=S.stmt.entries.filter(e=>!(e.kind==
  if(del.size){S.stmt.entries=E.filter(e=>!del.has(e.id));save()}})();
 (function backfillDepositStmt(){let n=0;(S.receipts||[]).forEach(r=>{if(r.void||!r.lines||/^owner$/i.test(String(r.unit).trim()))return;r.lines.filter(l=>!l.rcLater&&/security deposit/i.test(l.desc)&&+l.amount>0).forEach(l=>{
   if(l.stDone)return; // posted once; never re-add (even if the entry was edited or deleted)
-  const has=S.stmt.entries.some(e=>e.propId===r.propId&&String(e.unit)===String(r.unit)&&e.kind==='rent'&&/security deposit/i.test(e.desc||'')&&+e.credit===+l.amount);
+  const has=S.stmt.entries.some(e=>e.propId===r.propId&&String(e.unit)===String(r.unit)&&e.kind==='rent'&&/security deposit/i.test(e.desc||'')&&(+e.credit===+l.amount||+e.credit===rcA(l)));
   l.stDone=1;n++;
-  if(!has){postRent({propId:r.propId,desc:String(l.desc).replace(/\s*\(?\s*refundable[^)]*\)?/i,'').trim(),date:l.pdate||r.date,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:l.amount,receiptNo:r.no,fee:false});n++}})});if(n)save()})();
+  if(!has){postRent({propId:r.propId,desc:String(l.desc).replace(/\s*\(?\s*refundable[^)]*\)?/i,'').trim(),date:l.pdate||r.date,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:rcA(l),receiptNo:r.no,fee:false});n++}})});if(n)save()})();
 (function patchRentColl1511(){S.settings=S.settings||{};if(S.settings._rc1511)return;const P='P-891',E=S.stmt.entries;
  const tn=u=>{const x=(units(P)||[]).find(v=>String(v.unit)===u);return x&&x.tenant||''};
  const find=(u,d,re)=>E.find(e=>e.propId===P&&String(e.unit)===u&&e.kind==='rent'&&(!d||e.date===d)&&re.test(e.desc||''));
  const setM=(e,m)=>{if(!e)return;E.filter(x=>x.grp===e.grp).forEach(x=>{if(x.kind==='rent'||x.method)x.method=m});
-  const r=(S.receipts||[]).find(r=>r.no===e.receiptNo&&r.propId===P);if(r)(r.lines||[]).forEach(l=>{if(l.desc===e.desc&&+l.amount===+e.credit){if('mode' in l)l.mode=m;else l.method=m}})};
+  const r=(S.receipts||[]).find(r=>r.no===e.receiptNo&&r.propId===P);if(r)(r.lines||[]).forEach(l=>{if(l.desc===e.desc&&rcA(l)===+e.credit){if('mode' in l)l.mode=m;else l.method=m}})};
  setM(find('501','2026-10-21',/security deposit/i),'Cash');
  setM(find('104','2026-11-03',/^rent/i),'Cash');setM(find('104','2026-11-03',/security deposit/i),'Cash');
  setM(find('702','2026-11-04',/security deposit/i),'Cash');
@@ -4772,7 +4775,7 @@ function chqRcSync(){const E=S.stmt&&S.stmt.entries;if(!E)return;(S.cheques||[])
  if(!ap||!dt){if(mine.length){S.stmt.entries=S.stmt.entries.filter(e=>e.chqId!==c.id)}c.rcPosted=0;return}
  if(mine.length){mine.forEach(e=>{if(e.date!==dt)e.date=dt});return}
  if(c.rcPosted)return; // posted once and then deleted by hand: not re-added
- const n0=S.stmt.entries.length;postRent({propId:c.propId,desc:isDep?desc.replace(/\s*\(?\s*refundable[^)]*\)?/i,'').trim():desc,date:dt,tenant:c.payer,unit:c.unit,method:'Cheque',chq:c.chqNo,amount:c.amount,receiptNo:c.receiptNo,...(isDep?{fee:false}:{})});
+ const n0=S.stmt.entries.length;postRent({propId:c.propId,desc:isDep?desc.replace(/\s*\(?\s*refundable[^)]*\)?/i,'').trim():desc,date:dt,tenant:c.payer,unit:c.unit,method:'Cheque',chq:c.chqNo,amount:c.rcAmt!=null&&c.rcAmt!==''?+c.rcAmt:c.amount,receiptNo:c.receiptNo,...(isDep?{fee:false}:{})});
  S.stmt.entries.slice(n0).forEach(e=>e.chqId=c.id);c.rcPosted=1})}
 (function chqRcHook(){const o=save;save=function(){try{chqRcSync()}catch(e){console.error(e)}return o.apply(this,arguments)}})();
 (function addBuilding5257(){if(S.settings&&S.settings.b5257done)return;S.settings=S.settings||{};
