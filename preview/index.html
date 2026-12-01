@@ -2759,6 +2759,15 @@ async function exportList(){if(ownMeta(S.cur,'pl'))return ownExport('pl');
 
 /* Rent collection statement -> same Excel as the template */
 /* bold copies of cell styles (for CLOSING BALANCE rows): returns {oldStyleId:newBoldStyleId} */
+/* copies of cell styles with wrap text on (for long descriptions) */
+async function xlWrapXf(z,ids){let st=await z.file('xl/styles.xml').async('string');const xm=st.match(/<cellXfs count="(\d+)"[^>]*>([\s\S]*?)<\/cellXfs>/);if(!xm)return {};
+ const X=xm[2].match(/<xf [^>]*\/>|<xf [^>]*>[\s\S]*?<\/xf>/g)||[];const map={},add=[];let nx=X.length;
+ [...new Set(ids.map(Number))].forEach(id=>{const o=X[id];if(o==null)return;let n=o.replace(/<xf /,'<xf ').replace(/ applyAlignment="\d"/,'');n=n.replace(/<xf /,'<xf applyAlignment="1" ');
+  if(/<alignment[^>]*\/>/.test(n))n=n.replace(/<alignment([^>]*)\/>/,(m,a)=>'<alignment'+a.replace(/ wrapText="\d"| vertical="[^"]*"/g,'')+' wrapText="1" vertical="center"/>');
+  else if(/\/>$/.test(n))n=n.replace(/\/>$/,'><alignment wrapText="1" vertical="center"/></xf>');else n=n.replace(/<\/xf>$/,'<alignment wrapText="1" vertical="center"/></xf>');
+  map[id]=nx++;add.push(n)});
+ if(!add.length)return {};st=st.replace(xm[0],xm[0].replace(/<cellXfs count="\d+"/,'<cellXfs count="'+nx+'"').replace('</cellXfs>',add.join('')+'</cellXfs>'));z.file('xl/styles.xml',st);return map}
+const xlLongHt=t=>Math.max(15,Math.ceil(String(t||'').length/52)*15+4);
 async function xlBoldXf(z,ids){let st=await z.file('xl/styles.xml').async('string');const fm=st.match(/<fonts count="(\d+)"[^>]*>([\s\S]*?)<\/fonts>/),xm=st.match(/<cellXfs count="(\d+)"[^>]*>([\s\S]*?)<\/cellXfs>/);if(!fm||!xm)return {};
  const F=fm[2].match(/<font\/>|<font>[\s\S]*?<\/font>|<font [\s\S]*?<\/font>/g)||[],X=xm[2].match(/<xf [^>]*\/>|<xf [^>]*>[\s\S]*?<\/xf>/g)||[];const map={},addF=[],addX=[],fmap={};let nf=F.length,nx=X.length;
  [...new Set(ids.map(String))].forEach(id=>{const xf=X[+id];if(!xf)return;const fid=+((xf.match(/fontId="(\d+)"/)||[])[1]||0);if(fmap[fid]==null){let ft=F[fid]||'<font/>';if(!/<b\/>/.test(ft))ft=ft==='<font/>'?'<font><b/></font>':ft.replace(/<font([^>]*)>/,'<font$1><b/>');addF.push(ft);fmap[fid]=nf++}
@@ -2775,9 +2784,9 @@ async function exportStatement(from,to){if(ownMeta(S.cur,'rc'))return ownExport(
   x=setCellVal(x,'B12',per);
   if(open)x=setCellVal(x,'I18',open,1);
   let bal=open;
-  let pr=18;const BX=E.some(e=>e.close)?await xlBoldXf(z,[16,3,6,7,4,8,9,14]):{},bs=(e,n)=>e.close&&BX[n]!=null?BX[n]:n;
+  let pr=18;const BX=E.some(e=>e.close)?await xlBoldXf(z,[16,3,6,7,4,8,9,14]):{},bs=(e,n)=>e.close&&BX[n]!=null?BX[n]:n;const WX=E.some(e=>!e.close&&stmtView(e).desc.length>60)?await xlWrapXf(z,[3]):{};
   E.forEach((e,i)=>{const r=19+i,chg=(+e.debit||0)>0||e.close;bal=stmtStep(bal,e);const iCell=chg?`<c r="I${r}" s="${bs(e,9)}"><f>I${pr}-G${r}${e.close?'+H'+r:''}</f><v>${bal}</v></c>`:cS('I'+r,9,STARS);if(chg)pr=r;
-   const v=e.close?{desc:'CLOSING BALANCE',tenant:'',unit:'',method:'',chq:'',debit:0,credit:+e.credit||0}:stmtView(e);x=putRow(x,r,`<row r="${r}" spans="1:11">`+(e.date?cN('A'+r,bs(e,16),xlDate(e.date)):`<c r="A${r}" s="16"/>`)+cS('B'+r,bs(e,3),v.desc)+cS('C'+r,bs(e,6),v.tenant)+cA('D'+r,bs(e,7),v.unit)+cS('E'+r,bs(e,7),v.method)+cS('F'+r,bs(e,6),v.chq)+
+   const v=e.close?{desc:'CLOSING BALANCE',tenant:'',unit:'',method:'',chq:'',debit:0,credit:+e.credit||0}:stmtView(e);const lg=!e.close&&v.desc.length>60&&WX[3]!=null;x=putRow(x,r,`<row r="${r}" spans="1:11"${lg?` ht="${xlLongHt(v.desc)}" customHeight="1"`:''}>`+(e.date?cN('A'+r,bs(e,16),xlDate(e.date)):`<c r="A${r}" s="16"/>`)+cS('B'+r,lg?WX[3]:bs(e,3),v.desc)+cS('C'+r,bs(e,6),v.tenant)+cA('D'+r,bs(e,7),v.unit)+cS('E'+r,bs(e,7),v.method)+cS('F'+r,bs(e,6),v.chq)+
     cN('G'+r,bs(e,4),v.debit)+cN('H'+r,bs(e,8),v.credit)+iCell+`<c r="K${r}" s="14"/></row>`)});
   const lastRow=Math.max(138,18+E.length);
   let w=await z.file('xl/workbook.xml').async('string');
@@ -2815,7 +2824,8 @@ const stmtView=e=>{const fee=e.kind==='fee',d=String(e.desc||''),rent=/^rent(al)
  else if(rent){const W=['','First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth'],m=d.match(/\b(\d+)(?:st|nd|rd|th)\b/i);let o=m?(W[+m[1]]||''):'';
   if(!o){const w=d.match(/\b(first|second|third|fourth|fifth|sixth)\b/i);if(w)o=w[1][0].toUpperCase()+w[1].slice(1).toLowerCase()}
   desc='Prop- Apartment Rent'+(o?' / '+o+' payment ':' ')}
- if(!fee&&bldNo(e.propId)==='146'){if(/^apartment rent/i.test(d.trim()))desc='Prop- '+d.trim()+' ';else if(rent&&desc==='Prop- Apartment Rent '){const w=rcOrd(e);if(w)desc='Prop- Apartment Rent / '+w+' '}desc=desc.replace(/ payment $/,' Payment ')}
+ if(!fee&&d.trim().length>60)desc=d.trim(); /* a long explanation is written exactly as typed */
+ if(!fee&&d.trim().length<=60&&bldNo(e.propId)==='146'){if(/^apartment rent/i.test(d.trim()))desc='Prop- '+d.trim()+' ';else if(rent&&desc==='Prop- Apartment Rent '){const w=rcOrd(e);if(w)desc='Prop- Apartment Rent / '+w+' '}desc=desc.replace(/ payment $/,' Payment ')}
  return {desc,tenant:fee?'':e.tenant,unit:fee?'':e.unit,method:fee?'':(/^bank\s*transfer$/i.test(String(e.method||'').trim())?'Transfer':e.method),chq:fee?'':(e.chq||''),debit:e.debit>0?e.debit:0,credit:e.credit>0?e.credit:0}};
 /* Copy the Rent Collection rows (row 18 OPENING BALANCE + entries, columns A–I) — same values, formulas and formats as Export Excel */
 async function copyStatement(from,to){
@@ -3895,12 +3905,12 @@ async function ownBuild(pid,k,arg){const M=ownMeta(pid,k);const {z}=await ownSou
    if(!sh){const yearSheets=(await ownSheets(z)).filter(s=>/^\d{4}$/.test(s.name)).sort((a,b)=>a.name.localeCompare(b.name));const src=yearSheets[yearSheets.length-1]||SH[SH.length-1];sh={name:y,path:await ownClone(z,src.path,y)}}
    let x=await z.file(sh.path).async('string'),r=M.keep+1;const rows=[];if(M.sdate)x=setCellVal(x,M.sdate,fd(todayISO()));const ownTxt=M.pad?ownTxt2:ownTxt0;
    const CL=((S.settings.xlClose||{})[pid]||{})[k]||[];let ci=0;
-   if(k==='rc'){let pr=M.keep;const BX=L.some(e=>e.close)?await xlBoldXf(z,Object.keys(M.close).filter(q=>q!=='ht').map(q=>M.close[q])):{};const closeRow=c=>{const St=c.bold?Object.fromEntries(Object.entries(M.close).map(([q,v])=>[q,q==='ht'||BX[v]==null?v:BX[v]])):M.close;rows.push(`<row r="${r}" spans="1:9" ht="${St.ht}" customHeight="1">`+`<c r="A${r}" s="${St.A}"/><c r="B${r}" s="${St.B}"/>`+cS('C'+r,St.C,'CLOSING BALANCE')+`<c r="D${r}" s="${St.D}"/><c r="E${r}" s="${St.E}"/><c r="F${r}" s="${St.F}"/>`+cN('G'+r,St.G,c.debit)+cN('H'+r,St.H,0)+cN('I'+r,St.I,0)+'</row>');pr=r;r++};
+   if(k==='rc'){let pr=M.keep;const WX=L.some(e=>!e.close&&e.kind!=='fee'&&String(e.desc||'').trim().length>60)?await xlWrapXf(z,[M.rent&&M.rent.B,M.oth&&M.oth.B].filter(q=>q!=null)):{};const BX=L.some(e=>e.close)?await xlBoldXf(z,Object.keys(M.close).filter(q=>q!=='ht').map(q=>M.close[q])):{};const closeRow=c=>{const St=c.bold?Object.fromEntries(Object.entries(M.close).map(([q,v])=>[q,q==='ht'||BX[v]==null?v:BX[v]])):M.close;rows.push(`<row r="${r}" spans="1:9" ht="${St.ht}" customHeight="1">`+`<c r="A${r}" s="${St.A}"/><c r="B${r}" s="${St.B}"/>`+cS('C'+r,St.C,'CLOSING BALANCE')+`<c r="D${r}" s="${St.D}"/><c r="E${r}" s="${St.E}"/><c r="F${r}" s="${St.F}"/>`+cN('G'+r,St.G,c.debit)+cN('H'+r,St.H,0)+cN('I'+r,St.I,0)+'</row>');pr=r;r++};
     L.forEach(e=>{while(ci<CL.length&&String(e.date)>CL[ci].after){if(CL[ci].after.slice(0,4)===y)closeRow(CL[ci]);ci++}if(e.close){closeRow({debit:+e.credit||0,bold:1});return}const v=(o=>(e.kind!=='fee'&&/^prop\s*-/i.test(e.desc||'')?{...o,desc:e.desc}:o))(stmtView(e)),fee=e.kind==='fee'||e.src==='mtclose',rentRow=!fee&&!/insurance|^prop-\s*security deposit\s*$/i.test(v.desc),St=fee?M.fee:rentRow?M.rent:M.oth;
      let ten=v.tenant,un=v.unit;if(!fee&&!rentRow&&!ten&&un&&/insurance|deposit/i.test(v.desc)){ten='Flat no: '+un;un=''}
      const meth=fee?'':(/^transfer|bank/i.test(v.method||'')?'Transfer':String(v.method||'').toLowerCase());
      const I=fee?`<c r="I${r}" s="${St.I}"><f>I${pr}-G${r}</f></c>`:rentRow?cS('I'+r,St.I,M.stars||STARS):`<c r="I${r}" s="${St.I}"><f>I${pr}+H${r}</f></c>`;if(!rentRow)pr=r;
-     rows.push(`<row r="${r}" spans="1:9">`+cS('A'+r,St.A,ownTxt(e.date))+cS('B'+r,St.B,v.desc)+cS('C'+r,St.C,ten)+cA('D'+r,St.D,/^\d+$/.test(un)?un:(/SH$/i.test(un)?'SHOP '+String(un).replace(/SH$/i,''):un))+cS('E'+r,St.E,meth)+cS('F'+r,St.F,v.chq)+cN('G'+r,St.G,v.debit)+cN('H'+r,St.H,v.credit)+I+'</row>');r++})}
+     const lg=!fee&&String(v.desc).length>60&&WX[St.B]!=null;rows.push(`<row r="${r}" spans="1:9"${lg?` ht="${xlLongHt(v.desc)}" customHeight="1"`:''}>`+cS('A'+r,St.A,ownTxt(e.date))+cS('B'+r,lg?WX[St.B]:St.B,v.desc)+cS('C'+r,St.C,ten)+cA('D'+r,St.D,/^\d+$/.test(un)?un:(/SH$/i.test(un)?'SHOP '+String(un).replace(/SH$/i,''):un))+cS('E'+r,St.E,meth)+cS('F'+r,St.F,v.chq)+cN('G'+r,St.G,v.debit)+cN('H'+r,St.H,v.credit)+I+'</row>');r++})}
    else{let fr=r-1;const closeRow=c=>{const St=M.close;rows.push(`<row r="${r}" spans="1:6" ht="${St.ht}" customHeight="1">`+cS('A'+r,St.A,ownTxt(c.date))+`<c r="B${r}" s="${St.B}"/>`+cS('C'+r,St.C,c.notes||'')+cN('D'+r,St.D,0)+cN('E'+r,St.E,c.credit)+cN('F'+r,St.F,0)+'</row>');r++};
     L.forEach(o=>{while(ci<CL.length&&String(o.date)>=CL[ci].date){if(CL[ci].date.slice(0,4)===y)closeRow(CL[ci]);ci++}const St=M.row,cr=+o.credit||0;rows.push(`<row r="${r}" spans="1:6">`+cS('A'+r,St.A,ownTxt(o.date))+cS('B'+r,St.B,o.desc)+cS('C'+r,St.C,o.notes)+cN('D'+r,St.D,o.debit===''?0:o.debit)+cN('E'+r,St.E,cr)+`<c r="F${r}" s="${St.F}"><f>F${r-1}-D${r}${cr?'+E'+r:''}</f></c></row>`);r++})}
    z.file(sh.path,ownPut(x,M.keep,rows,[],r-1,M.cols))}}
