@@ -1639,7 +1639,7 @@ function rNew(){
     $('#ares').innerHTML=(r.chqRead!=null?'Read <b>'+r.chqRead+' cheque'+(r.chqRead===1?'':'s')+'</b> · ':'')+(r.files?files.length+' cheque cop'+(files.length===1?'y':'ies')+' will be attached · ':'')+'Filled <b>'+r.lines.length+' lines</b> · total <b>AED '+fm(tot)+'</b>'+(r.annual?' · annual rent '+fm(r.annual):'')+(r.start?' · contract '+fd(r.start)+' to '+fd(r.end):'')+(r.warn.length?'<br><span style="color:#b00020">'+r.warn.map(esc).join('<br>')+'</span>':'')+(!d.unit.trim()?'<br>Now pick the <b>Unit #</b> — the payer name fills in.':'')};
   const saveR=()=>{
     if(!d.unit.trim()||!d.payer.trim()){toast('Unit # and Payer Name are required');return null}
-    if(d.lines.some(l=>!l.desc.trim()||!(+l.amount>0)||!l.pdate)){toast('Each line needs a description, date and amount');return null}
+    if(d.lines.some(l=>!l.desc.trim()||!(+l.amount>0||+l.rcAmt>0)||!l.pdate)){toast('Each line needs a description, date and amount (receipt or Rent Collection)');return null}
     const serial=String(d.serial||nextSerial(p));
     if(!/^\d{1,9}$/.test(serial)||+serial<1){toast('Receipt number must be digits only');return null}
     if(S.receipts.some(x=>x.propId===p.id&&x.no===p.short+'-'+(+serial)&&x.id!==d.editId)){toast('Receipt '+p.short+'-'+(+serial)+' already exists — choose another number');return null}
@@ -1650,8 +1650,8 @@ function rNew(){
     p.nextReceipt=Math.max(p.nextReceipt,+serial+1);
     const isOwner=/^owner$/i.test(String(r.unit).trim()); // owner receipt: saved and printed only
     if(!isOwner)recalcDeposit(p.id,r.unit,r.payer);if(old&&(String(old.unit)!==String(r.unit)||norm(old.payer)!==norm(r.payer)))recalcDeposit(p.id,old.unit,old.payer);
-    if(!isOwner)r.lines.filter(l=>!l.rcLater&&(/^rent(al)?\b|parking/i.test(l.desc)||(l.toRC&&!/security deposit/i.test(l.desc)))).forEach(l=>postRent({propId:p.id,desc:l.desc,date:l.pdate,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:rcA(l),receiptNo:r.no}));
-    if(!isOwner)r.lines.filter(l=>!l.rcLater&&/security deposit/i.test(l.desc)&&+l.amount>0).forEach(l=>postRent({propId:p.id,desc:String(l.desc).replace(/\s*\(?\s*refundable[^)]*\)?/i,'').trim(),date:l.pdate,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:rcA(l),receiptNo:r.no,fee:false})); // security deposit: no 2% fee
+    if(!isOwner)r.lines.filter(l=>!l.rcLater&&rcA(l)>0&&(/^rent(al)?\b|parking/i.test(l.desc)||((l.toRC||+l.rcAmt>0)&&!/security deposit/i.test(l.desc)))).forEach(l=>postRent({propId:p.id,desc:l.desc,date:l.pdate,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:rcA(l),receiptNo:r.no}));
+    if(!isOwner)r.lines.filter(l=>!l.rcLater&&/security deposit/i.test(l.desc)&&rcA(l)>0).forEach(l=>postRent({propId:p.id,desc:String(l.desc).replace(/\s*\(?\s*refundable[^)]*\)?/i,'').trim(),date:l.pdate,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:rcA(l),receiptNo:r.no,fee:false})); // security deposit: no 2% fee
     /* parking contracts are no longer made automatically */
     if(!isOwner)r.lines.filter(l=>l.mode==='Cheque').forEach(l=>{const m=oc.find(c=>!ocUsed.has(c)&&c.chqNo===l.chq&&+c.amount===+l.amount);if(m)ocUsed.add(m);S.cheques.push({...(l.rcLater?{rcLater:1,rcPosted:0}:{}),id:m?m.id:uid(),propId:p.id,chqNo:l.chq,bank:l.bank||(m&&m.bank)||'',payer:r.payer,unit:r.unit,amount:l.amount,chqDate:l.pdate,receivedDate:r.date,receiptNo:r.no,status:m?m.status:'Received',depositDate:m?m.depositDate:'',clearedDate:m?m.clearedDate:'',...(m&&m.depFiles?{depFiles:m.depFiles}:{}),...(l.toRC?{toRC:1}:{}),...(rcA(l)!==+l.amount?{rcAmt:rcA(l)}:{}),note:l.desc})});
     {const gone=oc.filter(c=>!ocUsed.has(c)).map(c=>c.id);if(gone.length)S.stmt.entries=(S.stmt.entries||[]).filter(e=>!gone.includes(e.chqId)&&!gone.includes(e.setOf))} // cheques removed from the receipt are removed from the Cheques section too
@@ -4770,7 +4770,7 @@ function rcMissingDlg(){const M=rcMissing(S.cur);const o=modal(`<h3>Cleared cheq
  const M=rcMissing(p.id).filter(c=>String(c.unit).toUpperCase()==='RTGF01'&&c.status==='Cleared'&&(c.clearedDate||'')>='2026-11-24');if(!M.length)return;
  M.forEach(c=>{if(!c.payFor)c.payFor=chqFor(c)||'Rental Payment';c.rcLater=1;c.rcPosted=0});chqRcSync();S.settings._rtgf01rc=1;save()})();
 function chqRcSync(){const E=S.stmt&&S.stmt.entries;if(!E)return;(S.cheques||[]).forEach(c=>{if(!c.rcLater)return;
- const desc=String(c.payFor&&c.payFor!=='Other'?c.payFor:(c.note||'')),isDep=/security deposit/i.test(desc),isRent=/^rent(al)?\b|parking/i.test(desc)||!!c.toRC;if(!isDep&&!isRent)return;
+ const desc=String(c.payFor&&c.payFor!=='Other'?c.payFor:(c.note||'')),isDep=/security deposit/i.test(desc),isRent=/^rent(al)?\b|parking/i.test(desc)||!!c.toRC||+c.rcAmt>0;if(!isDep&&!isRent)return;
  const ap=/Deposited|Cleared/.test(c.status||''),dt=c.clearedDate||c.depositDate||'',mine=E.filter(e=>e.chqId===c.id);
  if(!ap||!dt){if(mine.length){S.stmt.entries=S.stmt.entries.filter(e=>e.chqId!==c.id)}c.rcPosted=0;return}
  if(mine.length){mine.forEach(e=>{if(e.date!==dt)e.date=dt});return}
