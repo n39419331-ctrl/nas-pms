@@ -4941,7 +4941,7 @@ function loadNewB(D){S.settings=S.settings||{};const kk=s=>String(s||'').toLower
    const [date,desc,notes,deb,unit,no]=r;if(no&&S.expenses.some(e=>e.propId===pid&&String(e.mrNo||'')===String(no)))return;
    S.expenses.push({id:uid(),propId:pid,date,unit,category:'Maintenance – General',desc:desc.replace(/^Prop-\s*/,''),vendor:notes,invNo:'',amount:deb,vat:0,credit:0,method:'',chq:'',paidBy:'',status:'Paid',deductRC:false,files:[],xlDesc:desc,xlNotes:notes,mrNo:no||'',src:'xl'+b.P.short});nm++});
   msg.push(b.P.short+': '+b.U.length+' units, '+nc+' cheques, '+nr+' rent lines, '+nm+' maintenance')});
- S.settings.dNB01=1;save();render();setTimeout(()=>toast('Added — '+msg.join(' · ')),800)}
+ S.settings.dNB01=1;try{fee2265()}catch(e){};save();render();setTimeout(()=>toast('Added — '+msg.join(' · ')),800)}
 async function unlockNB01(pw){const b=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0)),km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(ENCNB01.s),iterations:250000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
  loadNewB(JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b(ENCNB01.i)},key,b(ENCNB01.c)))))}
@@ -4956,6 +4956,8 @@ const R5257OLD=[];
  R5257OLD.forEach(([no,date,payer,unit,ut,L,note])=>{const num=no||('5257-OLD-'+unit+'-'+date.slice(5).replace('-',''));if(S.receipts.some(r=>r.propId===pid&&r.no===num))return;
   S.receipts.push({id:uid(),cStart:'',cEnd:'',cAmt:'',chqFiles:[],stamp:false,details:'',note,invId:'',invItems:[],no:num,propId:pid,date,payer,unit,unitType:ut,lines:L.map(([desc,mode,chq,pdate,amount])=>({desc,mode,chq,bank:'',pdate,amount})),void:false,created:Date.now(),files:[],oldImport:1});n++});
  S.settings.r5257old=1;save();setTimeout(()=>toast(n+' old 5257 receipts added to the Receipts register'),3500)})();
+function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
+try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
 (function patchLandlord891(){const p=(S.properties||[]).find(x=>x.id==='P-891');if(p&&p.landlord==='MR. ABDULLA SAIF RASHED AL NUAIMIM'){p.landlord='MR. ABDULLA SAIF RASHED MOHAMMED ALNUAIMI';save()}})();
 (function patchTenant101(){})();
