@@ -4003,8 +4003,34 @@ async function buildPcdOwn(pid,C){const key=PCD_OWN[pid],M=PCD_META[key],z=await
   z.file('xl/worksheets/sheet1.xml',x,{createFolders:false});
   if(two){const blk={};G.forEach(g=>blk[String(g.unit).toUpperCase()]=g.L.length);await pcdSheet2(z,M,N2,blk,dc)}
   return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'})}finally{S.cur=old}}
+/* keeps the colours typed by hand in the SharePoint Excel: before the app rewrites the file, each row's fill colour is read from the old file and put back on the same row (matched by its date, description, tenant, unit and amounts) */
+async function xlKeepColors(blob,oldBuf){
+ const N=await JSZip.loadAsync(blob),O=await JSZip.loadAsync(oldBuf);
+ const shMap=async z=>{const L=await ownSheets(z),m={};L.forEach(s=>m[s.name]=s.path);return m};
+ const sst=async z=>{const f=z.file('xl/sharedStrings.xml');if(!f)return [];const x=await f.async('string');return (x.match(/<si>[\s\S]*?<\/si>|<si\/>/g)||[]).map(si=>(si.match(/<t[^>]*>([\s\S]*?)<\/t>/g)||[]).map(t=>t.replace(/<[^>]+>/g,'')).join(''))};
+ const sty=async z=>{const st=await z.file('xl/styles.xml').async('string'),xm=st.match(/<cellXfs count="\d+"[^>]*>([\s\S]*?)<\/cellXfs>/),fm=st.match(/<fills count="\d+"[^>]*>([\s\S]*?)<\/fills>/);
+  return {st,X:xm?(xm[1].match(/<xf [^>]*\/>|<xf [^>]*>[\s\S]*?<\/xf>/g)||[]):[],F:fm?(fm[1].match(/<fill\/>|<fill>[\s\S]*?<\/fill>/g)||[]):[]}};
+ const fillOf=(S,s)=>{const x=S.X[+s||0];if(!x)return null;const m=x.match(/ fillId="(\d+)"/);const id=m?+m[1]:0;if(id<2)return null;const f=S.F[id];if(!f||/patternType="none"/.test(f)||!/fgColor|bgColor|gradientFill/.test(f))return null;return f};
+ const cells=(row,SS)=>{const o={};(row.match(/<c [^>]*\/>|<c [^>]*>[\s\S]*?<\/c>/g)||[]).forEach(c=>{const r=(c.match(/ r="([A-Z]+)\d+"/)||[])[1];if(!r)return;const s=(c.match(/ s="(\d+)"/)||[])[1]||'0',t=(c.match(/ t="(\w+)"/)||[])[1];let v=(c.match(/<v>([\s\S]*?)<\/v>/)||[])[1];
+   if(c.includes('<f'))v='';else if(t==='s')v=SS[+v]||'';else if(t==='inlineStr')v=(c.match(/<t[^>]*>([\s\S]*?)<\/t>/g)||[]).map(q=>q.replace(/<[^>]+>/g,'')).join('');
+   v=String(v==null?'':v).trim();if(/^-?\d+(\.\d+)?$/.test(v))v=String(Math.round(+v*100)/100);o[r]={s,v,c}});return o};
+ const keyOf=C=>['A','B','C','D','E','F','G','H'].map(k=>(C[k]&&C[k].v||'').replace(/\s+/g,' ').toLowerCase()).join('|');
+ const oS=await sty(O),nS=await sty(N),oSS=await sst(O),nSS=await sst(N),om=await shMap(O),nm=await shMap(N);
+ const addF=[],addX=[],cache={};let nf=nS.F.length,nx=nS.X.length,changed=0;
+ const styleWith=(s,fill)=>{const k=s+'|'+fill;if(cache[k]!=null)return cache[k];let fi=nS.F.indexOf(fill);if(fi<0){fi=addF.indexOf(fill);fi=fi<0?(addF.push(fill),nf++ - 0):nS.F.length+fi}
+  const base=nS.X[+s||0]||'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>';let n=base.replace(/ fillId="\d+"/,'').replace(/ applyFill="\d"/,'').replace(/<xf /,'<xf fillId="'+fi+'" applyFill="1" ');addX.push(n);return cache[k]=nx++};
+ for(const name of Object.keys(nm)){const op=om[name];if(!op||!O.file(op))continue;const ox=await O.file(op).async('string');let nx2=await N.file(nm[name]).async('string');
+  const want={};(ox.match(/<row [^>]*>[\s\S]*?<\/row>/g)||[]).forEach(row=>{const C=cells(row,oSS),k=keyOf(C);if(!k.replace(/\|/g,''))return;const F={};let any=0;Object.entries(C).forEach(([col,c])=>{const f=fillOf(oS,c.s);if(f){F[col]=f;any=1}});(want[k]=want[k]||[]).push(any?F:null)});
+  const used={};nx2=nx2.replace(/<row [^>]*>[\s\S]*?<\/row>/g,row=>{const C=cells(row,nSS),k=keyOf(C);if(!want[k])return row;const i=used[k]=(used[k]||0);used[k]++;const F=want[k][i];if(!F)return row;
+   return row.replace(/<c ([^>]*?)(\/?)>/g,(m,a,sl)=>{const col=(a.match(/(?:^|\s)r="([A-Z]+)\d+"/)||[])[1];if(!col||!F[col])return m;const s=(a.match(/(?:^|\s)s="(\d+)"/)||[])[1]||'0';if(fillOf(nS,s)===F[col])return m;changed++;return '<c '+a.replace(/(?:^|\s)s="\d+"/,'').trim()+' s="'+styleWith(s,F[col])+'"'+sl+'>'})});
+  N.file(nm[name],nx2)}
+ if(!changed)return blob;
+ let st=nS.st;if(addF.length)st=st.replace(/<fills count="\d+"([^>]*)>([\s\S]*?)<\/fills>/,(m,a,b)=>'<fills count="'+nf+'"'+a+'>'+b+addF.join('')+'</fills>');
+ st=st.replace(/<cellXfs count="\d+"([^>]*)>([\s\S]*?)<\/cellXfs>/,(m,a,b)=>'<cellXfs count="'+nx+'"'+a+'>'+b+addX.join('')+'</cellXfs>');N.file('xl/styles.xml',st);
+ return N.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'})}
 async function xlUpload(pid,k){if(!spOn())throw new Error('Connect to SharePoint first');if(S.cur!==pid){XLX.q.add(pid+'|'+k);return}const p=S.properties.find(x=>x.id===pid);if(!p)return;const K=XL_KINDS.find(x=>x[0]===k);
- const blob=k==='pdc'&&PCD_OWN[pid]?await buildPcdOwn(pid,pdcChequesX(pid)):await xlBuild(k),t=xlGet(pid,k);let r=null;
+ let blob=k==='pdc'&&PCD_OWN[pid]?await buildPcdOwn(pid,pdcChequesX(pid)):await xlBuild(k),t=xlGet(pid,k);let r=null;
+ if((k==='rc'||k==='mt')&&t&&t.id){try{const tk0=await spToken(),g=await fetch('https://graph.microsoft.com/v1.0/drives/'+SPX.drive+'/items/'+t.id+'/content',{headers:{Authorization:'Bearer '+tk0}});if(g.ok)blob=await xlKeepColors(blob,await g.arrayBuffer())}catch(e){console.error('keep colours',e)}}
  if(t&&t.id){const tk=await spToken(),res=await fetch('https://graph.microsoft.com/v1.0/drives/'+SPX.drive+'/items/'+t.id+'/content',{method:'PUT',headers:{Authorization:'Bearer '+tk},body:blob});
   if(res.status===423||res.status===409){XLX.last[pid+'|'+k]={t:new Date(),err:'file is open/locked in Excel'};toast(K[1]+' Excel "'+t.name+'" is open in Excel — it updates on the next change, or click Update now after closing it');return}
   if(res.status===404)xlSet(pid,k,null);else if(!res.ok)throw new Error('SharePoint '+res.status);else r=await res.json()}
