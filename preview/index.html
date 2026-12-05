@@ -4311,12 +4311,12 @@ function ovPage(v,logo){const M=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUN
  .ovp .wm{position:absolute;top:52%;left:50%;transform:translate(-50%,-50%);width:520px;opacity:.2}.ovp .lg{position:absolute;left:50%;top:4px;transform:translateX(-50%);height:120px}
  .ovp .ar{position:absolute;right:calc(50% + 50px);top:46px;font:700 16px Arial,sans-serif;color:#1f2a6b;direction:rtl;white-space:nowrap}.ovp .en{position:absolute;right:53px;top:30px;text-align:right;font:700 16px 'Times New Roman',serif;color:#1f2a6b;line-height:1.25}
  .ovp .ft{position:absolute;left:53px;right:53px;bottom:22px}.ovp .ft hr{border:0;border-top:2px solid #d0262c;margin:0 0 10px}.ovp .ft .a{text-align:center;font:700 16px Arial,sans-serif;color:#1f2a6b;direction:rtl}.ovp .ft .e{text-align:center;font:700 13px Arial,sans-serif;color:#1f2a6b;word-spacing:4px;margin-top:6px}
- .ovp h1{position:absolute;top:220px;left:0;right:0;text-align:center;text-decoration:underline;font:700 28px Arial,sans-serif;margin:0}.ovp .dl{position:absolute;top:278px;left:95px;font:700 12px Arial,sans-serif}
+ .ovp h1{position:absolute;top:220px;left:0;right:0;text-align:center;text-decoration:underline;font:700 28px Arial,sans-serif;margin:0}.ovp .dl{position:absolute;top:278px;left:68px;right:68px;display:flex;justify-content:space-between;font:700 12px Arial,sans-serif}
  .ovp table{position:absolute;left:68px;right:68px;width:658px;border-collapse:collapse}.ovp td,.ovp th{border:1.5px solid #000}
  .ovp .t1{top:325px}.ovp .t1 .k{width:80px;font:700 12px Arial;padding:6px}.ovp .t1 .x{width:44px}
  .ovp .t2{top:620px;font-family:'Times New Roman',serif}.ovp .t2 th{font:700 15px 'Times New Roman',serif;padding:6px}.ovp .t2 td{font:700 13px 'Times New Roman',serif;padding:6px;vertical-align:top}</style>
  <div class="ovp"><img class="wm" src="${logo}"><div class="ar">نور الدين صالح لإدارة العقارات والصيانة العامة</div><img class="lg" src="${logo}"><div class="en">NOUR ALDAIN SALEH<br>PROPERTY<br>Management &amp;General Maintenance</div>
- <h1>RECEIPT VOUCHER</h1><div class="dl">DATE: ${dt.getDate()} ${M[dt.getMonth()]} - ${dt.getFullYear()}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;REF NO: ${esc(v.ref)}</div>
+ <h1>RECEIPT VOUCHER</h1><div class="dl"><span>DATE: ${dt.getDate()} ${M[dt.getMonth()]} - ${dt.getFullYear()}</span><span>REF NO: ${esc(v.ref)}</span></div>
  <table class="t1"><tr style="height:150px"><td class="k">NAME</td><td style="text-align:center;font:700 23px Arial;padding:10px">NOUR ALDAIN SALEH PROPERTY MANAGEMENT &amp; GENERAL MAINTENANCE</td><td class="x"></td></tr>
  <tr style="height:44px"><td class="k" style="vertical-align:top">ADDRESS</td><td style="text-align:center;font:700 13px Arial;vertical-align:top;padding:4px">ABU DHABI</td><td></td></tr>
  <tr><td class="k">PHONE</td><td style="text-align:center;font:700 12px Arial">0508891119</td><td></td></tr></table>
@@ -4339,8 +4339,8 @@ function ovForm(id){let p=prop();S.ownerVouchers=S.ownerVouchers||[];const v0=id
 async function ovWord(id){const v=(S.ownerVouchers||[]).find(x=>x.id===id);if(!v)return;const z=await JSZip.loadAsync(Uint8Array.from(atob(OV_TPL),c=>c.charCodeAt(0)));let x=await z.file('word/document.xml').async('string');
  const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');const dt=new Date(v.date+'T00:00:00'),M=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
  const i=x.indexOf('>DATE: </w:t>'),j=x.indexOf('</w:p>',i);let seg=x.slice(i,j);
- seg=seg.replace('<w:t>15</w:t>','<w:t>'+dt.getDate()+'</w:t>').replace('<w:t>OCTOBER</w:t>','<w:t>'+M[dt.getMonth()]+'</w:t>').replace('<w:t xml:space="preserve"> - 2026</w:t></w:r>','<w:t xml:space="preserve"> - '+dt.getFullYear()+'</w:t></w:r><w:r><w:rPr><w:b/><w:bCs/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t xml:space="preserve">          REF NO: '+xe(v.ref)+'</w:t></w:r>');
- x=x.slice(0,i)+seg+x.slice(j);
+ seg=seg.replace('<w:t>15</w:t>','<w:t>'+dt.getDate()+'</w:t>').replace('<w:t>OCTOBER</w:t>','<w:t>'+M[dt.getMonth()]+'</w:t>').replace('<w:t xml:space="preserve"> - 2026</w:t></w:r>','<w:t xml:space="preserve"> - '+dt.getFullYear()+'</w:t></w:r><w:r><w:rPr><w:b/><w:bCs/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:tab/><w:t xml:space="preserve">REF NO: '+xe(v.ref)+'</w:t></w:r>');
+ x=x.slice(0,i)+seg+x.slice(j);{const a=x.lastIndexOf('<w:p ',i),pp=x.indexOf('<w:pPr>',a),pe=x.indexOf('</w:pPr>',a);if(pp>a&&pp<i)x=x.slice(0,pp)+'<w:pPr><w:tabs><w:tab w:val="right" w:pos="9908"/></w:tabs><w:bidi w:val="0"/><w:ind w:left="864" w:right="864"/><w:jc w:val="left"/><w:rPr><w:b/><w:bCs/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>'+x.slice(pe)}
  const a=Math.round(v.amount*100)/100,ip=Math.floor(a).toLocaleString('en-US'),dp='.'+String(Math.round((a-Math.floor(a))*100)).padStart(2,'0');
  x=x.split('<w:t>86,354</w:t>').join('<w:t>'+ip+'</w:t>').split('<w:t>.00</w:t>').join('<w:t>'+dp+'</w:t>');
  x=x.replace('RENT PAYMENT COLLECTION FOR BUILDING NO: 146  ',xe(v.desc));z.file('word/document.xml',x);
