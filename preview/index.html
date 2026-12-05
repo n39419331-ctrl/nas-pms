@@ -5197,6 +5197,9 @@ function askEM(){S.settings=S.settings||{};if(S.settings.emSP)return;if(document
  const o=modal(`<h3>Add tenant emails — 146 and 5257</h3><p class="hint">Tenant emails taken from the tenancy contracts in SharePoint are stored locked in this online copy. Enter the company password once to add them. Emails you already typed are not changed.</p><label>Password</label><input type="password" id="pwEM" autocomplete="off">`,()=>{const v=$('#pwEM',o).value.trim();if(!v){toast('Enter the password');return false}
   unlockEM(v).then(()=>{o.remove()}).catch(e=>{console.error(e);toast('Wrong password')});return false},'Add emails');setTimeout(()=>{const i=$('#pwEM',o);if(i)i.focus()},50)}
 setTimeout(()=>{try{askEM()}catch(e){console.error(e)}},11000);
+(function rc146nov2(){S.settings=S.settings||{};if(S.settings.rc146nov2)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146');let n=0;
+ [['avdr2shz','146-10000068','2026-11-16',7500],['zq7dyh5i','146-10000068','2026-11-16'],['arjmc3u9','146-10000069','2026-11-17']].forEach(([id,no,rd,ra])=>{const e=E.find(x=>x.id===id);if(!e)return;e.rcptRef=no;e.rcptDate=rd;if(ra)e.rcptAmt=ra;n++});
+ S.settings.rc146nov2=1;if(n)save()})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
