@@ -4152,6 +4152,8 @@ function cdrRows(pid,ym){const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==
   const C=(S.cheques||[]).filter(c=>c.propId===pid&&c.status!=='Deleted'),ec=e.chq&&e.chq!=='-'?String(e.chq).trim():'';
   let cq=ec?(C.find(c=>String(c.chqNo).trim()===ec&&String(c.unit)===String(e.unit))||C.find(c=>String(c.chqNo).trim()===ec)):null;
   if(!cq)cq=C.find(c=>!usedC.has(c.id)&&String(c.unit)===String(e.unit)&&/received in cash/i.test(c.notice||'')&&(+(c.setAmt||c.amount)===+e.credit)&&(!c.setDate||c.setDate.slice(0,7)===String(e.date).slice(0,7)));
+  /* a cheque of the same unit and amount, dated within 60 days, that the tenant paid in cash instead (cheque kept in the register) */
+  if(!cq&&!/first payment/i.test(e.desc||'')){const dd=x=>Math.abs((new Date(x+'T00:00:00')-new Date(e.date+'T00:00:00'))/864e5);const K=C.filter(c=>!usedC.has(c.id)&&String(c.unit)===String(e.unit)&&+c.amount===+e.credit&&c.chqDate&&dd(c.chqDate)<=60&&!/replaced by|bank transfer/i.test(c.notice||'')&&!((S.stmt||{}).entries||[]).some(x=>x!==e&&x.propId===pid&&/cheque/i.test(x.method||'')&&String(x.chq||'').trim()===String(c.chqNo).trim()&&String(x.unit)===String(c.unit))).sort((a,b)=>dd(a.chqDate)-dd(b.chqDate));cq=K[0]||null}
   if(cq)usedC.add(cq.id);
   const chq=cq?String(cq.chqNo):ec,st=chq?'Cheque - Cash':'Cash Deposit',sd=(r&&r.date)||e.date,pd=chq?((cq&&cq.chqDate)||(l&&l.pdate)||sd):sd,base={unit:String(e.unit||''),desc:cdrDesc(e.desc),status:st,pdate:pd,sdate:chq?sd:pd,ret:'-'};
   const re=r?(chq?'CH/'+chq+' – RE/'+r.no:'RE/ '+r.no):'';
