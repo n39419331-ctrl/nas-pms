@@ -2986,7 +2986,7 @@ function stmtForm(en){
    if(en.kind==='rent'){S.stmt.entries.filter(x=>x.grp===en.grp&&x.kind==='fee').forEach(x=>{x.method=en.method;x.chq=en.chq});
     const r=en.receiptNo&&S.receipts.find(x=>x.no===en.receiptNo&&x.propId===en.propId);
     if(r){const l=r.lines.find(l=>l.desc===old.desc&&rcA(l)===+old.credit&&(l.mode===old.method||!old.method));if(l){l.mode=en.method;l.chq=en.method==='Cheque'?(en.chq||l.chq):'';if(en.method!=='Cheque')l.bank='';if(rcA(l)!==+l.amount)l.rcAmt=+en.credit;else l.amount=+en.credit;l.desc=en.desc;l.pdate=en.date}}}}
-  else{if(+n.credit>0&&$('#sfee',ov).checked&&/rent/i.test(n.desc))postRent({propId:p.id,date:n.date,tenant:n.tenant,unit:n.unit,method:n.method,chq:n.chq,amount:+n.credit,desc:n.desc});else S.stmt.entries.push({...n,debit:+n.debit||0,credit:+n.credit||0,kind:'other',grp:uid()})}
+  else{if(+n.credit>0&&$('#sfee',ov).checked)postRent({propId:p.id,date:n.date,tenant:n.tenant,unit:n.unit,method:n.method,chq:n.chq,amount:+n.credit,desc:n.desc});else S.stmt.entries.push({...n,debit:+n.debit||0,credit:+n.credit||0,kind:'other',grp:uid()})}
   save();render();toast('Saved')});
  const us=$('select[data-k=unit]',o);us.onchange=()=>{const u=U.find(x=>String(x.unit)===us.value);if(u&&u.tenant)$('[data-k=tenant]',o).value=u.tenant};
 }
@@ -4956,6 +4956,10 @@ const R5257OLD=[];
  R5257OLD.forEach(([no,date,payer,unit,ut,L,note])=>{const num=no||('5257-OLD-'+unit+'-'+date.slice(5).replace('-',''));if(S.receipts.some(r=>r.propId===pid&&r.no===num))return;
   S.receipts.push({id:uid(),cStart:'',cEnd:'',cAmt:'',chqFiles:[],stamp:false,details:'',note,invId:'',invItems:[],no:num,propId:pid,date,payer,unit,unitType:ut,lines:L.map(([desc,mode,chq,pdate,amount])=>({desc,mode,chq,bank:'',pdate,amount})),void:false,created:Date.now(),files:[],oldImport:1});n++});
  S.settings.r5257old=1;save();setTimeout(()=>toast(n+' old 5257 receipts added to the Receipts register'),3500)})();
+/* one-time: 891 parking 05/12/2026 unit 201 (2,500 cash) was saved without the management fee (Add income only deducted the fee when the description had the word "rent") */
+(function fixPark201(){S.settings=S.settings||{};if(S.settings.fixPark201)return;const E=(S.stmt||{}).entries||[];const L=E.filter(e=>e.propId==='P-891'&&e.date==='2026-12-05'&&String(e.unit)==='201'&&+e.credit===2500&&/parking/i.test(e.desc||'')&&!E.some(f=>f.grp&&f.grp===e.grp&&f.kind==='fee'));
+ if(L.length===1){const e=L[0];e.kind='rent';e.grp=e.grp||uid();if(feeAmount(2500,'P-891')>0)E.splice(E.indexOf(e)+1,0,{propId:e.propId,grp:e.grp,date:e.date,tenant:e.tenant,unit:String(e.unit),method:e.method,chq:e.chq||'',receiptNo:e.receiptNo||'',id:uid(),kind:'fee',desc:feeDesc('P-891'),debit:feeAmount(2500,'P-891'),credit:0})}
+ S.settings.fixPark201=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
