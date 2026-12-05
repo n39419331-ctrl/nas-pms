@@ -4180,14 +4180,14 @@ function cdrRows(pid,ym){const ALL=((S.stmt||{}).entries||[]),E=ALL.filter(e=>e.
   if(!r){const K=[];(S.receipts||[]).forEach(x=>{if(x.propId!==pid||x.void||String(x.unit).trim()!==String(e.unit).trim())return;x.lines.forEach((y,i)=>{if(y.mode==='Cheque'||usedR.has(x.id+':'+i))return;const d=dd(y.pdate||x.date,e.date);if(d>10)return;if(+y.amount===+e.credit||rcA(y)===+e.credit)K.push([d,x,y,i])})});K.sort((a,b)=>a[0]-b[0]);if(K[0]){r=K[0][1];l=K[0][2];usedR.add(r.id+':'+K[0][3])}}
   const desc=e.desc||'',isFirst=/(first|1st)\s*(payment|instal)/i.test(desc)||/(first|1st)\s*(payment|instal)/i.test((l&&l.desc)||''),isPart=/\bpart\b/i.test(desc),isRent=/rent|payment|instal/i.test(desc)&&!/deposit|insurance|parking|fee\b/i.test(desc);let missing=false;
   /* Cheque - Cash: payment date = cheque date, settlement date = the day the cash was received (receipt date). Plain cash: same date for both. */
-  const ec=e.chq&&e.chq!=='-'?String(e.chq).trim():'';
+  const ec=e.cdrChq?String(e.cdrChq):e.chq&&e.chq!=='-'?String(e.chq).trim():'';
   let cq=ec?(C.find(c=>String(c.chqNo).trim()===ec&&String(c.unit)===String(e.unit))||C.find(c=>String(c.chqNo).trim()===ec)):null;
   if(!cq)cq=C.find(c=>!usedC.has(c.id)&&String(c.unit)===String(e.unit)&&/received in cash/i.test(c.notice||'')&&(+(c.setAmt||c.amount)===+e.credit)&&(!c.setDate||c.setDate.slice(0,7)===String(e.date).slice(0,7)));
   /* not a first payment = it was a cheque: the unit's cheque (same amount first, then nearest date, within 120 days); none = flagged */
   if(!cq&&!isFirst&&isRent){const K=C.filter(c=>!usedC.has(c.id)&&String(c.unit)===String(e.unit)&&c.chqDate&&dd(c.chqDate,e.date)<=120&&!/replaced by|bank transfer/i.test(c.notice||'')&&!ALL.some(x=>x!==e&&x.propId===pid&&/cheque/i.test(x.method||'')&&String(x.chq||'').trim()===String(c.chqNo).trim()&&String(x.unit)===String(c.unit))).sort((a,b)=>(+a.amount===+e.credit?0:1)-(+b.amount===+e.credit?0:1)||dd(a.chqDate,e.date)-dd(b.chqDate,e.date));cq=K[0]||null;if(!cq)missing=true}
   if(cq)usedC.add(cq.id);
-  const chq=cq?String(cq.chqNo):ec,st=chq||missing?'Cheque - Cash':'Cash Deposit',sd=(r&&r.date)||e.date,pd=chq?((cq&&cq.chqDate)||(l&&l.pdate)||sd):sd,base={missing,chqNo:chq,cid:cq?cq.id:'',unit:String(e.unit||''),desc:cdrDesc(desc),status:st,pdate:pd,sdate:chq||missing?sd:pd,ret:'-'};
-  const re=(missing?'CH/? (cheque not found)':chq?'CH/'+chq:'')+(r?(missing||chq?' – ':'')+'RE/'+(missing||chq?'':' ')+r.no:'');
+  const chq=cq?String(cq.chqNo):ec,st=chq||missing?'Cheque - Cash':'Cash Deposit',sd=(r&&r.date)||e.rcptDate||e.date,pd=chq?((cq&&cq.chqDate)||(l&&l.pdate)||sd):sd,base={missing,chqNo:chq,cid:cq?cq.id:'',unit:String(e.unit||''),desc:cdrDesc(desc),status:st,pdate:pd,sdate:chq||missing?sd:pd,ret:'-'};
+  const re=(missing?'CH/? (cheque not found)':chq?'CH/'+chq:'')+((r||e.rcptRef)?(missing||chq?' – ':'')+'RE/'+(missing||chq?'':' ')+(r?r.no:e.rcptRef):'');
   /* Property List: Actual − Tawtheeq = the part of the first payment collected without a receipt */
   const uk=s=>{s=String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return s.replace(/[0-9]/g,'')+'|'+s.replace(/[^0-9]/g,'')},u=units(pid).find(x=>String(x.unit).trim()===String(e.unit).trim())||units(pid).find(x=>uk(x.unit)===uk(e.unit))||{},act=+u.actual||0,taw=+u.tawthiq||0,diff=Math.round((act-taw)*100)/100,okD=diff>0&&taw>=act*0.6,tag=okD?'Actual '+fa(act)+' − Tawtheeq '+fa(taw)+' = '+fa(diff):'';
   /* receipts may only add up to the Tawtheeq: rent on this unit's receipts for the contract above the Tawtheeq is collected without a receipt — taken from the first payment (receipt number stays) */
@@ -5160,6 +5160,14 @@ const R5257OLD=[];
 /* one-time: remove the reference numbers put on tenant receipts by mistake; make the 346 November owner voucher */
 (function ovInit(){S.settings=S.settings||{};if(!S.settings.refClean){(S.receipts||[]).forEach(r=>{delete r.ref});(S.properties||[]).forEach(p=>{delete p.nextRef});S.settings.refClean=1;save()}
  if(!S.settings.ov346Nov){const p=(S.properties||[]).find(x=>x.id==='P-346');if(!p)return;S.ownerVouchers=S.ownerVouchers||[];const amt=ovCash('P-346','2026-11');if(amt>0)S.ownerVouchers.push({id:uid(),propId:'P-346',ref:nextRef(p),created:Date.now(),date:todayISO(),month:'2026-11',amount:amt,desc:'RENT PAYMENT COLLECTION FOR BUILDING NO: 346'});S.settings.ov346Nov=1;save()}})();
+/* one-time: 146 office receipt numbers found in SharePoint (146 › TENANT'S DOCUMENTS › unit folders) for November cash lines */
+(function rc146off(){S.settings=S.settings||{};if(S.settings.rc146off)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146');
+ const M=[['21oxm6it','2026-11-02','1205',17500,'146-10000107','2026-10-24'],['cst066p6','2026-11-02','1504',5417,'146-10000116','2026-11-03'],['w4tenc48','2026-11-03','1504',12833,'146-10000116','2026-11-03'],['fp2nfwhk','2026-11-03','1504',3000,'146-10000116','2026-11-03'],
+  ['fkzolrfx','2026-11-02','903',17500,'146-10000111','2026-10-27'],['mn60u5p7','2026-11-03','503',17875,'146-10000118','2026-11-03'],['v04m8yf5','2026-11-04','404',32500,'146-10000120','2026-11-04'],['psfgfzu5','2026-11-02','5SH',4725,'146-10000117','2026-11-02'],
+  ['tpippetr','2026-11-01','703',4533,'146-10000112','2026-10-31','000007'],['ktr4es9t','2026-11-02','1203',18000,'146-10000108','2026-10-25','000049'],['pes3ht1q','2026-11-02','906',16250,'146-10000109','2026-10-26','000037']];
+ const nu=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^SHOP(\d+)$/,'$1SH');let n=0;
+ M.forEach(([id,dt,u,a,no,rd,cq])=>{const e=E.find(x=>x.id===id)||E.find(x=>x.kind!=='fee'&&x.date===dt&&nu(x.unit)===nu(u)&&Math.abs((+x.credit||0)-a)<1);if(!e||e.receiptNo)return;e.rcptRef=no;e.rcptDate=rd;if(cq)e.cdrChq=cq;n++});
+ S.settings.rc146off=1;if(n)save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
