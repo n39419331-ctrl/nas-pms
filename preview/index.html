@@ -4873,7 +4873,7 @@ const b=S.stmt.entries.length;S.stmt.entries=S.stmt.entries.filter(e=>!(e.kind==
  if(del.size){S.stmt.entries=E.filter(e=>!del.has(e.id));save()}})();
 (function backfillDepositStmt(){let n=0;(S.receipts||[]).forEach(r=>{if(r.void||!r.lines||/^owner$/i.test(String(r.unit).trim()))return;r.lines.filter(l=>!l.rcLater&&rcOn(l)&&/security deposit/i.test(l.desc)&&+l.amount>0).forEach(l=>{
   if(l.stDone)return; // posted once; never re-add (even if the entry was edited or deleted)
-  const has=S.stmt.entries.some(e=>e.propId===r.propId&&String(e.unit)===String(r.unit)&&e.kind==='rent'&&/security deposit/i.test(e.desc||'')&&(+e.credit===+l.amount||+e.credit===rcA(l)));
+  const has=S.stmt.entries.some(e=>e.propId===r.propId&&String(e.unit)===String(r.unit)&&e.kind!=='fee'&&/security deposit/i.test(e.desc||'')&&(+e.credit===+l.amount||+e.credit===rcA(l)));
   l.stDone=1;n++;
   if(!has){postRent({propId:r.propId,desc:String(l.desc).replace(/\s*\(?\s*refundable[^)]*\)?/i,'').trim(),date:l.pdate||r.date,tenant:r.payer,unit:r.unit,method:l.mode,chq:l.chq,amount:rcA(l),receiptNo:r.no,fee:false});n++}})});if(n)save()})();
 (function patchRentColl1511(){S.settings=S.settings||{};if(S.settings._rc1511)return;const P='P-891',E=S.stmt.entries;
@@ -5205,7 +5205,7 @@ setTimeout(()=>{try{askEM()}catch(e){console.error(e)}},11000);
  const G=[['507',[/1st\s*instal/i],{0:25000}],['502',[/security deposit/i,/part of first/i],{}]];
  G.forEach(([unit,R,ra])=>{const L=R.map(rx=>E.find(e=>String(e.unit).trim()===unit&&rx.test(e.desc||'')));if(L.some(x=>!x))return;
   const u=(units('P-891')||[]).find(x=>String(x.unit)===unit)||{},t=(S.tenants||[]).find(x=>x.propId==='P-891'&&String(x.unit)===unit&&tenantCurrent(x))||{};const no=nextNo(p);
-  const lines=L.map((e,i)=>{(S.stmt.entries||[]).forEach(f=>{if(f.grp&&f.grp===e.grp)f.receiptNo=no});e.receiptNo=no;const a=ra[i]||+e.credit;const o={desc:String(e.desc||'').replace(/^Prop-\s*/i,'').trim(),mode:'Cash',chq:'-',bank:'',pdate:e.date,amount:a,toRC:true};if(a!==+e.credit)o.rcAmt=+e.credit;return o});
+  const lines=L.map((e,i)=>{(S.stmt.entries||[]).forEach(f=>{if(f.grp&&f.grp===e.grp)f.receiptNo=no});e.receiptNo=no;const a=ra[i]||+e.credit;const o={desc:String(e.desc||'').replace(/^Prop-\s*/i,'').trim(),mode:'Cash',chq:'-',bank:'',pdate:e.date,amount:a,toRC:true,stDone:1};if(a!==+e.credit)o.rcAmt=+e.credit;return o});
   S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'',note:'Made from Rent Collection (November 2026)',invId:'',invItems:[],no,propId:'P-891',date:L[0].date,payer:String(t.name||L[0].tenant||'').trim(),unit,unitType:u.type||t.unitType||'',lines,void:false,created:Date.now(),fromRC:1});
   p.nextReceipt=Math.max(+p.nextReceipt||0,+no.split('-').pop()+1);n++});
  S.settings.rcpt891Nov=1;save();if(n)setTimeout(()=>toast('891: '+n+' receipts made for November cash lines without a receipt'),1800)})();
@@ -5228,6 +5228,15 @@ setTimeout(()=>{try{askEM()}catch(e){console.error(e)}},11000);
   S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'',note:'Made from Rent Collection (November 2026)',invId:'',invItems:[],no,propId:'P-146',date:L[0].date,payer:String(t.name||L[0].tenant||'').trim(),unit,unitType:u.type||t.unitType||'',lines,void:false,created:Date.now(),fromRC:1});
   p.nextReceipt=Math.max(+p.nextReceipt||0,+no.split('-').pop()+1);n++});
  S.settings.rcpt146NovCC=1;save();if(n)setTimeout(()=>toast('146: '+n+' receipts made for November Cheque - Cash lines'),2200)})();
+/* one-time: 891 unit 502 — the 6,000 security deposit was added a second time to Rent Collection on 05/12 (receipt 891-100055 made from Rent Collection); remove the copy */
+(function dup502dep(){S.settings=S.settings||{};if(S.settings.dup502dep)return;const E=(S.stmt||{}).entries||[];const D=E.filter(e=>e.propId==='P-891'&&String(e.unit)==='502'&&e.date==='2026-11-26'&&+e.credit===6000&&/security deposit/i.test(e.desc||''));
+ if(D.length>1){const keep=D.find(e=>e.kind!=='rent')||D[0];const del=new Set(D.filter(e=>e!==keep&&e.kind==='rent').map(e=>e.id));if(del.size)S.stmt.entries=E.filter(e=>!del.has(e.id))}
+ (S.receipts||[]).filter(r=>r.propId==='P-891'&&r.fromRC).forEach(r=>r.lines.forEach(l=>l.stDone=1));S.settings.dup502dep=1;save()})();
+/* one-time: 891 unit 601 (Colleen) — 1st instalment 27,500 cash belongs to December (not in the November owner transfer) */
+(function col601dec(){S.settings=S.settings||{};if(S.settings.col601dec)return;const E=(S.stmt||{}).entries||[];const e=E.find(x=>x.propId==='P-891'&&String(x.unit)==='601'&&x.kind!=='fee'&&+x.credit===27500&&/1st\s*instal/i.test(x.desc||'')&&x.date==='2026-11-15');
+ if(e){E.forEach(f=>{if(f===e||(f.grp&&f.grp===e.grp))f.date='2026-12-01'});const r=(S.receipts||[]).find(x=>x.propId==='P-891'&&x.no===e.receiptNo);if(r)r.lines.forEach(l=>{if(/1st\s*instal/i.test(l.desc||'')&&+l.amount===27500&&l.pdate==='2026-11-15')l.pdate='2026-12-01'});
+  try{logAct&&logAct('P-891','Rent Collection unit 601 Rental Payment – 1st Instalment – AED 27,500 moved to 01/12/2026')}catch(_){}}
+ S.settings.col601dec=1;save()})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
