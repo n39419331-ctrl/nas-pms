@@ -1229,6 +1229,20 @@ function render(){
   $('#main').onclick=null;
   ({dash:vDash,units:vUnits,ten:vTen,rcpt:vRcpt,inv:vInv,stmt:vStmt,chq:vChq,exp:vExp,mrc:vMrc,sup:vSup,tax:vTax,docs:vDocs,own:vOwner,rep:vRep,xl:vXl,act:vAct,set:vSet})[tab]();
 }
+
+/* quick period choices (This month, Last month, This year…) next to every From/To date filter and the report month */
+const PER_PAIRS=[['sfi','sti'],['efi','eti'],['af','at']];
+function perRange(k){const t=new Date(),y=t.getFullYear(),m=t.getMonth(),iso=d=>new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())).toISOString().slice(0,10),D=(a,b,c)=>new Date(a,b,c);
+ return {today:[iso(t),iso(t)],tm:[iso(D(y,m,1)),iso(D(y,m+1,0))],lm:[iso(D(y,m-1,1)),iso(D(y,m,0))],l3:[iso(D(y,m-2,1)),iso(D(y,m+1,0))],ty:[iso(D(y,0,1)),iso(D(y,11,31))],ly:[iso(D(y-1,0,1)),iso(D(y-1,11,31))],all:['','']}[k]}
+const PER_OPTS=[['','Custom dates'],['today','Today'],['tm','This month'],['lm','Last month'],['l3','Last 3 months'],['ty','This year'],['ly','Last year'],['all','All dates']];
+function perAdd(){PER_PAIRS.forEach(([a,b])=>{const f=document.getElementById(a),t=document.getElementById(b);if(!f||!t||document.getElementById('per_'+a))return;
+  const cur=PER_OPTS.find(([k])=>k&&(()=>{const r=perRange(k);return r[0]===f.value&&r[1]===t.value})());
+  const s=document.createElement('select');s.id='per_'+a;s.style.width='auto';s.title='Quick period';s.innerHTML=PER_OPTS.map(([k,l])=>`<option value="${k}" ${cur&&cur[0]===k?'selected':''}>${l}</option>`).join('');
+  f.parentNode.insertBefore(s,f);s.onchange=()=>{if(!s.value)return;const r=perRange(s.value);const F=document.getElementById(a);F.value=r[0];F.dispatchEvent(new Event('change',{bubbles:true}));const T=document.getElementById(b);if(T){T.value=r[1];T.dispatchEvent(new Event('change',{bubbles:true}))}}});
+ const rm=document.getElementById('repM');if(rm&&!document.getElementById('per_repM')){const t=new Date(),ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),o=[['','Choose…'],[ym(t),'This month'],[ym(new Date(t.getFullYear(),t.getMonth()-1,1)),'Last month'],[ym(new Date(t.getFullYear(),t.getMonth()-2,1)),'2 months ago']];
+  const s=document.createElement('select');s.id='per_repM';s.style.width='auto';s.innerHTML=o.map(([k,l])=>`<option value="${k}" ${k&&k===rm.value?'selected':''}>${l}</option>`).join('');const w=document.createElement('div');w.innerHTML='<label>Quick</label>';w.appendChild(s);rm.parentNode.parentNode.insertBefore(w,rm.parentNode.nextSibling);
+  s.onchange=()=>{if(!s.value)return;rm.value=s.value;rm.dispatchEvent(new Event('change',{bubbles:true}))}}}
+let perQ=0;new MutationObserver(()=>{if(perQ)return;perQ=1;Promise.resolve().then(()=>{perQ=0;try{perAdd()}catch(e){}})}).observe(document.getElementById('main'),{childList:true,subtree:true});
 function topbar(title,extra=''){const opts=S.properties.map(p=>`<option value="${esc(p.id)}" ${p.id===S.cur?'selected':''}>${esc(p.no)}${p.landlord?' — '+esc(p.landlord):''}</option>`).join('');
   return `<div class="top"><h1>${title}</h1><div style="min-width:240px;position:relative"><select id="propSel">${opts}</select>${bldBtn()}</div>${extra}</div>`}
 /* building picker with photos (top right) */
