@@ -55,6 +55,12 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 table.t th{position:sticky;top:0;background:#f3efe4;text-align:left;padding:12px 14px;border-bottom:1px solid #e0d9c6;white-space:nowrap;font-weight:600;font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--navy);z-index:1}
 table.t td{padding:11px 14px;border-bottom:1px solid #f0ece1;white-space:nowrap}
 table.t tr:last-child td{border-bottom:none}
+/* tables fit the screen where they stay readable: text wraps instead of side scrolling (the wide Cheques schedule keeps its scroll) */
+table.t:not(.pdc):not(.tkeep) th,table.t:not(.pdc):not(.tkeep) td{white-space:normal;word-break:keep-all;overflow-wrap:normal;padding:8px 6px;font-size:12.5px}
+table.t:not(.pdc):not(.tkeep) th{letter-spacing:.3px;font-size:10.5px;word-break:normal}
+table.t:not(.pdc):not(.tkeep) td .btn,table.t:not(.pdc):not(.tkeep) td button,table.t:not(.pdc):not(.tkeep) td .tag{white-space:nowrap}
+table.t.tdense:not(.pdc):not(.tkeep) th,table.t.tdense:not(.pdc):not(.tkeep) td{padding:7px 4px;font-size:11.5px}table.t.tdense:not(.pdc):not(.tkeep) th{font-size:9.5px;letter-spacing:0}table.t.tdense:not(.pdc):not(.tkeep) td .btn{padding:3px 7px;font-size:11px}
+
 #tt th,#tt td{white-space:normal;padding:10px 8px}#tt th{letter-spacing:.4px}#tt td:nth-child(7){overflow-wrap:anywhere}#tt .tag{white-space:nowrap}#tt td .btn{margin:2px 0}
 table.t tr:hover td{background:#fbf9f3}
 td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
@@ -1235,7 +1241,7 @@ const PER_PAIRS=[['sfi','sti'],['efi','eti'],['af','at']];
 function perRange(k){const t=new Date(),y=t.getFullYear(),m=t.getMonth(),iso=d=>new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())).toISOString().slice(0,10),D=(a,b,c)=>new Date(a,b,c);
  return {today:[iso(t),iso(t)],tm:[iso(D(y,m,1)),iso(D(y,m+1,0))],lm:[iso(D(y,m-1,1)),iso(D(y,m,0))],l3:[iso(D(y,m-2,1)),iso(D(y,m+1,0))],ty:[iso(D(y,0,1)),iso(D(y,11,31))],ly:[iso(D(y-1,0,1)),iso(D(y-1,11,31))],all:['','']}[k]}
 const PER_OPTS=[['','Custom dates'],['today','Today'],['tm','This month'],['lm','Last month'],['l3','Last 3 months'],['ty','This year'],['ly','Last year'],['all','All dates']];
-function perAdd(){PER_PAIRS.forEach(([a,b])=>{const f=document.getElementById(a),t=document.getElementById(b);if(!f||!t||document.getElementById('per_'+a))return;
+function perAdd(){document.querySelectorAll('#main table.t:not(.pdc):not(.cdrt)').forEach(t=>{const n=t.rows[0]?t.rows[0].cells.length:0;const keep=[...(t.rows[0]?t.rows[0].cells:[])].some(c=>/^e-?mail$/i.test(c.textContent.trim()));t.classList.toggle('tkeep',keep);t.classList.toggle('tdense',!keep&&n>=12)});PER_PAIRS.forEach(([a,b])=>{const f=document.getElementById(a),t=document.getElementById(b);if(!f||!t||document.getElementById('per_'+a))return;
   const cur=PER_OPTS.find(([k])=>k&&(()=>{const r=perRange(k);return r[0]===f.value&&r[1]===t.value})());
   const s=document.createElement('select');s.id='per_'+a;s.style.width='auto';s.title='Quick period';s.innerHTML=PER_OPTS.map(([k,l])=>`<option value="${k}" ${cur&&cur[0]===k?'selected':''}>${l}</option>`).join('');
   f.parentNode.insertBefore(s,f);s.onchange=()=>{if(!s.value)return;const r=perRange(s.value);const F=document.getElementById(a);F.value=r[0];F.dispatchEvent(new Event('change',{bubbles:true}));const T=document.getElementById(b);if(T){T.value=r[1];T.dispatchEvent(new Event('change',{bubbles:true}))}}});
