@@ -5219,6 +5219,15 @@ setTimeout(()=>{try{askEM()}catch(e){console.error(e)}},11000);
   S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'',note:'Made from Rent Collection (November 2026)',invId:'',invItems:[],no,propId:'P-146',date:L[0].date,payer:String(t.name||L[0].tenant||'').trim(),unit,unitType:u.type||t.unitType||'',lines,void:false,created:Date.now(),fromRC:1});
   p.nextReceipt=Math.max(+p.nextReceipt||0,+no.split('-').pop()+1);n++});
  S.settings.rcpt146Nov=1;save();if(n)setTimeout(()=>toast('146: '+n+' receipts made for November cash lines without a receipt'),2200)})();
+(function rcpt146NovCC(){S.settings=S.settings||{};if(S.settings.rcpt146NovCC)return;const p=(S.properties||[]).find(x=>x.id==='P-146');if(!p)return;const ALL=(S.stmt||{}).entries||[];let n=0;S.receipts=S.receipts||[];
+ const used=new Set(ALL.filter(e=>e.propId==='P-146'&&e.rcptRef).map(e=>String(e.rcptRef)));
+ [[['1sq7wzw4'],{}],[['v5cbx3nc'],{}]].forEach(([ids,ra])=>{const L=ids.map(id=>ALL.find(e=>e.id===id));if(L.some(e=>!e||e.receiptNo||e.rcptRef))return;
+  const unit=String(L[0].unit).trim(),u=(units('P-146')||[]).find(x=>String(x.unit)===unit)||{},t=(S.tenants||[]).find(x=>x.propId==='P-146'&&String(x.unit)===unit&&tenantCurrent(x))||{};
+  let no=nextNo(p);while(used.has(no)){p.nextReceipt=+no.split('-').pop()+1;no=nextNo(p)}
+  const lines=L.map((e,i)=>{ALL.forEach(f=>{if(f.grp&&f.grp===e.grp)f.receiptNo=no});e.receiptNo=no;const a=ra[i]||+e.credit;const o={desc:String(e.desc||'').replace(/^Prop-\s*/i,'').trim(),mode:'Cash',chq:'-',bank:'',pdate:e.date,amount:a,toRC:true};if(a!==+e.credit)o.rcAmt=+e.credit;return o});
+  S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'',note:'Made from Rent Collection (November 2026)',invId:'',invItems:[],no,propId:'P-146',date:L[0].date,payer:String(t.name||L[0].tenant||'').trim(),unit,unitType:u.type||t.unitType||'',lines,void:false,created:Date.now(),fromRC:1});
+  p.nextReceipt=Math.max(+p.nextReceipt||0,+no.split('-').pop()+1);n++});
+ S.settings.rcpt146NovCC=1;save();if(n)setTimeout(()=>toast('146: '+n+' receipts made for November Cheque - Cash lines'),2200)})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
