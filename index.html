@@ -4194,11 +4194,13 @@ function cdrRows(pid,ym){const ALL=((S.stmt||{}).entries||[]),E=ALL.filter(e=>e.
   let ex=0;if(isFirst&&r&&taw>0&&!exDone.has(String(e.unit))){const from=u.start?new Date(new Date(u.start+'T00:00:00').getTime()-45*864e5).toISOString().slice(0,10):'',to=u.end||'9999';
    const tot=(S.receipts||[]).filter(x=>x.propId===pid&&!x.void&&String(x.unit).trim()===String(e.unit).trim()&&(!from||(x.date>=from&&x.date<=to))).reduce((a,x)=>{const pk=(x.lines.find(y=>/parking/i.test(y.desc||'')&&!/rent|instal/i.test(y.desc||''))||{}).amount||0;return a+x.lines.filter(y=>/rent|instal/i.test(y.desc||'')&&!/deposit/i.test(y.desc||'')).reduce((b,y)=>b+rcA(y)-(/parking/i.test(y.desc||'')?+pk:0),0)},0);
    ex=Math.round(Math.max(0,tot-taw)*100)/100;if(ex>0){exDone.add(String(e.unit));ex=Math.min(ex,+e.credit)}}
-  if(ex>0){const rp=Math.round((+e.credit-ex)*100)/100;if(rp>0)out.push({...base,key:e.id+':0',ref:re,amount:rp});out.push({...base,key:e.id+':1',ref:'(No Receipt)',amount:ex,synth:'Receipts '+fa(ex+taw)+' − Tawtheeq '+fa(taw)+(r?' · receipt '+r.no:'')})}
+  if(+e.rcptAmt>0&&+e.rcptAmt<+e.credit){ex=0;out.push({...base,key:e.id+':0',ref:re,amount:+e.rcptAmt});out.push({...base,key:e.id+':1',ref:'(No Receipt)',amount:Math.round((+e.credit-e.rcptAmt)*100)/100,synth:'Receipt '+fa(e.rcptAmt)+' of '+fa(e.credit)})}
+  else if(ex>0){const rp=Math.round((+e.credit-ex)*100)/100;if(rp>0)out.push({...base,key:e.id+':0',ref:re,amount:rp});out.push({...base,key:e.id+':1',ref:'(No Receipt)',amount:ex,synth:'Receipts '+fa(ex+taw)+' − Tawtheeq '+fa(taw)+(r?' · receipt '+r.no:'')})}
   else if(l&&+l.amount>0&&rcA(l)>+l.amount){out.push({...base,key:e.id+':0',ref:re,amount:+l.amount});out.push({...base,key:e.id+':1',ref:'(No Receipt)',amount:Math.round((rcA(l)-l.amount)*100)/100,synth:tag})}
   else if(isFirst&&okD&&Math.abs(+e.credit-diff)<1&&!(l&&+l.amount===+e.credit)){out.push({...base,key:e.id+':0',ref:'(No Receipt)',amount:+e.credit,synth:tag})}
   else if(isFirst&&!isPart&&okD&&+e.credit>diff&&!(l&&+l.amount===+e.credit)){out.push({...base,key:e.id+':0',ref:re||'RE/ —',amount:Math.round((+e.credit-diff)*100)/100});out.push({...base,key:e.id+':1',ref:'(No Receipt)',amount:diff,synth:tag})}
   else out.push({...base,key:e.id+':0',ref:re||(/2\.5|increase/i.test(desc)?'(No Receipt)':'RE/ —'),amount:+e.credit})});
+ {const U=units(pid);out.forEach(r=>{if(r.ref!=='(No Receipt)')return;const u=U.find(x=>String(x.unit).trim()===String(r.unit).trim())||{},t=+u.tawthiq||0;if(t>0&&Math.abs(r.amount-t*0.025)<1)r.ref='2.5% Rent Increase (No Receipt)'})}
  const ED=((S.settings||{}).cdrEdit||{})[pid]||{};out.forEach(r=>{const o=ED[r.key];if(o){Object.assign(r,o);r.edited=1}});
  return out}
 const cdrLastDay=ym=>{const [y,m]=ym.split('-').map(Number);return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10)};
@@ -5187,6 +5189,10 @@ const R5257OLD=[];
 (function ovInit(){S.settings=S.settings||{};if(!S.settings.refClean){(S.receipts||[]).forEach(r=>{delete r.ref});(S.properties||[]).forEach(p=>{delete p.nextRef});S.settings.refClean=1;save()}
  if(!S.settings.ov346Nov){const p=(S.properties||[]).find(x=>x.id==='P-346');if(!p)return;S.ownerVouchers=S.ownerVouchers||[];const amt=ovCash('P-346','2026-11');if(amt>0)S.ownerVouchers.push({id:uid(),propId:'P-346',ref:nextRef(p),created:Date.now(),date:todayISO(),month:'2026-11',amount:amt,desc:'RENT PAYMENT COLLECTION FOR BUILDING NO: 346'});S.settings.ov346Nov=1;save()}})();
 /* one-time: 146 office receipt numbers found in SharePoint (146 › TENANT'S DOCUMENTS › unit folders) for November cash lines */
+(function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
+ const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
+ M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
+ S.settings.rc146oct=1;if(n)save()})();
 (function rc146off(){S.settings=S.settings||{};if(S.settings.rc146off)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146');
  const M=[['21oxm6it','2026-11-02','1205',17500,'146-10000107','2026-10-24'],['cst066p6','2026-11-02','1504',5417,'146-10000116','2026-11-03'],['w4tenc48','2026-11-03','1504',12833,'146-10000116','2026-11-03'],['fp2nfwhk','2026-11-03','1504',3000,'146-10000116','2026-11-03'],
   ['fkzolrfx','2026-11-02','903',17500,'146-10000111','2026-10-27'],['mn60u5p7','2026-11-03','503',17875,'146-10000118','2026-11-03'],['v04m8yf5','2026-11-04','404',32500,'146-10000120','2026-11-04'],['psfgfzu5','2026-11-02','5SH',4725,'146-10000117','2026-11-02'],
