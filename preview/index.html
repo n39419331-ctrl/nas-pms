@@ -422,8 +422,8 @@ html[data-theme=luxury] [style*="background:var(--bg2,#f6f8fb)"]{background:#1F1
 .bban .cap b{font-size:20px}.bban .cap span{display:block;font-size:12.5px;opacity:.85}
 #propSel{display:none}
 table.t.pdc.pdcfit{width:100%!important;table-layout:auto}
-table.t.pdc.pdcfit th,table.t.pdc.pdcfit td{white-space:normal!important;word-break:keep-all;overflow-wrap:normal;padding:2px 2px!important;font-size:9.5px!important;letter-spacing:0!important;line-height:1.25}
-table.t.pdc.pdcfit th{font-size:9px!important;word-break:normal!important;hyphens:none}
+table.t.pdc.pdcfit th,table.t.pdc.pdcfit td{white-space:normal!important;word-break:keep-all;overflow-wrap:normal;padding:3px 2px!important;font-size:10.5px!important;letter-spacing:0!important;line-height:1.25}
+table.t.pdc.pdcfit th{font-size:10px!important;word-break:normal!important;hyphens:none}
 table.t.pdc.pdcfit td .btn,table.t.pdc.pdcfit td button{padding:2px 5px!important;font-size:9.5px!important;white-space:nowrap}
 table.t.pdc.pdcfit select{font-size:10px!important;padding:2px 4px!important;min-width:0!important;width:auto!important}
 </style>
@@ -1756,10 +1756,10 @@ function pdcFit(t){if(!t)return;const info=document.getElementById('pdcFitInfo')
  t.classList.add('pdcfit');const rows=[...t.rows],G=[],cells=[];rows.forEach((tr,ri)=>{G[ri]=G[ri]||[];let ci=0;[...tr.cells].forEach(c=>{while(G[ri][ci])ci++;const rs=c.rowSpan||1,cs=c.colSpan||1;for(let a=0;a<rs;a++){G[ri+a]=G[ri+a]||[];for(let b=0;b<cs;b++)G[ri+a][ci+b]=c}cells.push({c,ri,ci,cs});ci+=cs})});
  const isTh=c=>c.tagName==='TH',bodyRows=rows.map((tr,i)=>i).filter(i=>![...rows[i].cells].some(isTh));if(!bodyRows.length)return;const nc=Math.max(...G.map(r=>r?r.length:0));const txt=c=>c?c.textContent.replace(/\s+/g,' ').trim():'';
  const head=ci=>{let h='';rows.forEach((tr,ri)=>{const c=G[ri]&&G[ri][ci];if(c&&isTh(c)&&(c.colSpan||1)===1)h=txt(c)});return h},hide=[],same=[];
- for(let ci=0;ci<nc-1;ci++){const V=new Set(bodyRows.map(ri=>txt(G[ri]&&G[ri][ci])));if(V.size===1){const v=[...V][0];if(!v){hide.push(ci)}else if(bodyRows.length>2&&/LL NAME|BUILDING/i.test(head(ci))){hide.push(ci);same.push([head(ci),v])}}}
+ for(let ci=0;ci<nc-1;ci++){const V=new Set(bodyRows.map(ri=>txt(G[ri]&&G[ri][ci])));if(/^(ROOMS|STATUS|LEASE ?TYPE|SQM)$/i.test(head(ci))){hide.push(ci);continue}if(V.size===1){const v=[...V][0];if(!v){hide.push(ci)}else if(bodyRows.length>2&&/LL NAME|BUILDING/i.test(head(ci))){hide.push(ci);same.push([head(ci),v])}}}
  if(!hide.length){if(info)info.innerHTML='';return}const H=new Set(hide),done=new Set();
  cells.forEach(({c,ci,cs})=>{if(done.has(c))return;done.add(c);let k=0;for(let b=0;b<cs;b++)if(H.has(ci+b))k++;if(k===cs)c.style.display='none';else if(k)c.colSpan=cs-k});
- if(info){const sh=new Set(same.map(x=>x[0])),em=hide.map(head).filter(h=>h&&!sh.has(h));info.innerHTML=`${same.map(([h,v])=>`<b>${esc(h)}:</b> ${esc(v)}`).join(' &nbsp;·&nbsp; ')}${em.length?` &nbsp;·&nbsp; <span class="hint">Empty columns hidden: ${esc(em.join(', '))}</span>`:''} <button class="btn sm" id="pdcFitT" style="margin-left:6px">Show all columns</button>`;const b=document.getElementById('pdcFitT');if(b)b.onclick=()=>{S.settings.pdcAll=1;save();render()}}
+ if(info){const sh=new Set(same.map(x=>x[0])),em=hide.map(head).filter(h=>h&&!sh.has(h)&&!/^(ROOMS|STATUS|LEASE ?TYPE|SQM)$/i.test(h));info.innerHTML=`${same.map(([h,v])=>`<b>${esc(h)}:</b> ${esc(v)}`).join(' &nbsp;·&nbsp; ')}${em.length?` &nbsp;·&nbsp; <span class="hint">Empty columns hidden: ${esc(em.join(', '))}</span>`:''} <button class="btn sm" id="pdcFitT" style="margin-left:6px">Show all columns</button>`;const b=document.getElementById('pdcFitT');if(b)b.onclick=()=>{S.settings.pdcAll=1;save();render()}}
  t.querySelectorAll('td').forEach(td=>{if(td.children.length)return;const s=td.textContent.trim();if(/^\d{2}\/\d{2}\/\d{4}$/.test(s))td.innerHTML=esc(s).replace(/^(\d{2}\/\d{2}\/)/,'$1<wbr>');else if(/^\+?\d{11,13}$/.test(s))td.innerHTML=esc(s).replace(/^(\+?\d{3})(\d{2})/,'$1<wbr>$2<wbr>')})}
 const pdcIsNew=c=>!c.pdcOld&&!c.src;
 setTimeout(function pdcOldMark(){S.settings=S.settings||{};if(!S.settings.pdcOldMark){(S.cheques||[]).forEach(c=>c.pdcOld=1);S.settings.pdcOldMark=1;save()}
