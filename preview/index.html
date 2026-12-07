@@ -3392,7 +3392,7 @@ function vSup(){S.contracts=S.contracts||[];const L=supList(),all=(S.contracts||
  const due14=P.filter(x=>x.p.due&&x.p.due>=t&&days(x.p.due)<=14),over=P.filter(x=>x.p.due&&x.p.due<t);
  const sum=a=>fa(a.reduce((s,x)=>s+supPayStat(x.p)[2],0)),bn=id=>{const p=S.properties.find(x=>x.id===id);return p?(p.short||p.no):''};
  const tagE=k=>{const s=supState(k),d=k.end?days(k.end):null;return s==='Expired'?'<span class="tag red">expired</span>':s==='Expiring'?`<span class="tag amb">${d}d left</span>`:s==='Cancelled'?'<span class="tag mut">cancelled</span>':s==='Renewed'?'<span class="tag mut">renewed</span>':''};
- $('#main').innerHTML=topbar('Supplier Contracts',`<button class="btn pri" id="kAdd">+ Add contract</button><button class="btn" id="kXl">Export Excel</button>`)+`
+ $('#main').innerHTML=topbar('Supplier Contracts',`<button class="btn pri" id="kAdd">+ Add contract</button><select id="kXb" class="inp" style="width:auto" title="Which building to export"><option value="">All buildings</option>${S.properties.filter(p=>(S.contracts||[]).some(k=>k.propId===p.id)).map(p=>`<option value="${p.id}">${esc(String(p.short||p.no))}</option>`).join('')}</select><button class="btn" id="kXl">Export Excel</button>`)+`
  <div class="grid g4" style="margin-bottom:12px">
   <div class="card"><div class="hint">Active contracts</div><div style="font-size:22px;font-weight:700">${act.length}</div></div>
   <div class="card"><div class="hint">Renewal due (within notice period)</div><div style="font-size:22px;font-weight:700;color:${exp.length?'#b54708':'inherit'}">${exp.length}</div><div class="hint">${gone.length} expired</div></div>
@@ -3412,7 +3412,7 @@ function vSup(){S.contracts=S.contracts||[];const L=supList(),all=(S.contracts||
  bindTop();
  $('#kq').oninput=e=>{supQ=e.target.value;const ps=e.target.selectionStart;vSup();const n=$('#kq');n.focus();try{n.setSelectionRange(ps,ps)}catch(_){}};
  $('#ks').onchange=e=>{supS=e.target.value;vSup()};$('#kAll').onchange=e=>{supAll=e.target.checked;vSup()};
- $('#kAdd').onclick=()=>supForm(null);$('#kXl').onclick=()=>supExportTpl();document.querySelectorAll('[data-ktab]').forEach(b=>b.onclick=()=>{supTab=b.dataset.ktab;vSup()});const ia=$('#kiAdd');if(ia)ia.onclick=()=>supInspForm(null,null,L);
+ $('#kAdd').onclick=()=>supForm(null);$('#kXl').onclick=()=>supExportTpl($('#kXb').value);document.querySelectorAll('[data-ktab]').forEach(b=>b.onclick=()=>{supTab=b.dataset.ktab;vSup()});const ia=$('#kiAdd');if(ia)ia.onclick=()=>supInspForm(null,null,L);
  $('.tw').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ppay||b.dataset.ppf||b.dataset.ie||b.dataset.if){const k=(S.contracts||[]).find(x=>x.id===b.dataset.k);if(!k)return;if(b.dataset.ppay){const p=supPays(k).find(x=>x.id===b.dataset.ppay);if(p)supPay(k,p)}else if(b.dataset.ppf){const p=supPays(k).find(x=>x.id===b.dataset.ppf);if(p)supItemFiles(p,'Proof — '+k.supplier+' · '+fd(p.due))}else if(b.dataset.ie){const it=(k.inspections||[]).find(x=>x.id===b.dataset.ie);if(it)supInspForm(k,it,L)}else{const it=(k.inspections||[]).find(x=>x.id===b.dataset.if);if(it)supItemFiles(it,'Report — '+k.supplier+' · '+fd(it.actual||it.planned))}return}const k=(S.contracts||[]).find(x=>x.id===(b.dataset.ke||b.dataset.kp||b.dataset.kr||b.dataset.kf));if(!k)return;
   if(b.dataset.ke)supForm(k);else if(b.dataset.kp)supPay(k);else if(b.dataset.kr)supRenew(k);else if(b.dataset.kf)supFiles(k)}}
 function supForm(k0){const k=k0?JSON.parse(JSON.stringify(k0)):{id:uid(),propId:S.cur,supplier:'',service:'',contractNo:'',start:todayISO(),end:'',value:'',vat:true,freq:'q',notice:60,autoRenew:false,contact:'',phone:'',email:'',status:'Active',note:'',files:[],payments:[]};
@@ -3469,8 +3469,8 @@ function supFiles(k){const o=modal(`<h3>Files — ${esc(k.supplier)}</h3><p clas
    const id=uid();try{await IDB.put({id,docFile:true,name:f.name,type:f.type,data});(k.files=k.files||[]).push({id,name:f.name,type:f.type})}catch(_){toast('Could not store '+f.name)}}e.target.value='';save();L();render()};
  $('#kfL',o).onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();if(a.dataset.op)openFile(a.dataset.op,false);else if(a.dataset.rmf){k.files=k.files.filter(f=>f.id!==a.dataset.rmf);save();L();render()}}}
 /* Supplier contracts Excel — same look as the office templates (NAS logo, blue bar, Property List styles), one sheet per building + All Buildings */
-async function supExportTpl(){try{
- const K=(S.contracts||[]);if(!K.length){toast('No supplier contracts');return}
+async function supExportTpl(pid){try{
+ const K=(S.contracts||[]).filter(k=>!pid||k.propId===pid);if(!K.length){toast('No supplier contracts');return}
  const z=await JSZip.loadAsync(tplBytes('a_tpl_pl'));const drw=await z.file('xl/drawings/drawing1.xml').async('string'),drr=await z.file('xl/drawings/_rels/drawing1.xml.rels').async('string');
  const COLS='ABCDEFGHIJKL'.split(''),W=[36,22,24,13,13,10,16,20,13,15,15,70];
  const bn=id=>{const p=S.properties.find(x=>x.id===id);return p?(p.short||p.no):''};
@@ -3495,7 +3495,7 @@ async function supExportTpl(){try{
   sec('INSPECTION TRACKER',['Supplier','Service','Visit','Planned Visit','Actual Visit','Done By','Findings','Next Visit','Status'],['s','s','s','d','d','s','s','d','s'],ins);
   const last=R;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:L${last}"/><sheetViews><sheetView workbookViewId="0" zoomScale="85"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData><mergeCells count="1"><mergeCell ref="C2:I2"/></mergeCells><pageMargins left="0.25" right="0.25" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup scale="54" fitToHeight="0" orientation="landscape"/><headerFooter><oddHeader>&amp;RPage &amp;P of &amp;N</oddHeader></headerFooter><drawing r:id="rId1"/></worksheet>`}
- const groups=[['All Buildings',K,true]];S.properties.forEach(p=>{const L=K.filter(k=>k.propId===p.id);if(L.length)groups.push([String(p.short||p.no),L,false])});
+ const groups=pid?[]:[['All Buildings',K,true]];S.properties.forEach(p=>{const L=K.filter(k=>k.propId===p.id);if(L.length)groups.push([String(p.short||p.no),L,false])});
  let ct=await z.file('[Content_Types].xml').async('string'),wb=await z.file('xl/workbook.xml').async('string'),wr=await z.file('xl/_rels/workbook.xml.rels').async('string');
  ct=ct.replace(/<Override PartName="\/xl\/(worksheets\/sheet\d+|drawings\/drawing\d+)\.xml"[^>]*\/>/g,'');wr=wr.replace(/<Relationship Id="rId1" [^>]*\/>/,'');
  let sh='',ov='',rel='';
@@ -3509,7 +3509,7 @@ async function supExportTpl(){try{
  ct=ct.replace('</Types>',ov+'</Types>');wr=wr.replace('</Relationships>',rel+'</Relationships>');
  wb=wb.replace(/<sheets>.*?<\/sheets>/s,'<sheets>'+sh+'</sheets>').replace(/<definedNames>.*?<\/definedNames>/s,'').replace(/<workbookView ([^>]*?)\/>/,(m,a)=>`<workbookView ${a.replace(/ activeTab="\d+"/,'')}/>`);
  z.file('[Content_Types].xml',ct);z.file('xl/workbook.xml',wb);z.file('xl/_rels/workbook.xml.rels',wr);
- await saveXlsx(z,'Supplier_Contracts_All_Buildings_'+fd(todayISO()).replace(/\//g,'.')+'.xlsx');toast('Excel exported — '+(groups.length-1)+' buildings')}catch(e){console.error(e);toast('Could not create the Excel file')}}
+ await saveXlsx(z,'Supplier_Contracts_'+(pid?'Building_'+groups[0][0]:'All_Buildings')+'_'+fd(todayISO()).replace(/\//g,'.')+'.xlsx');toast(pid?'Excel exported — building '+groups[0][0]:'Excel exported — '+(groups.length-1)+' buildings')}catch(e){console.error(e);toast('Could not create the Excel file')}}
 async function supExport(L){if(!L.length){toast('No contracts to export');return}const bn=id=>{const p=S.properties.find(x=>x.id===id);return p?(p.short||p.no):''};
  const rows=[['Building','Supplier','Service','Contract no','Start','Expiry','Status','Value (AED)','VAT','Total (AED)','Payment terms','Notice (days)','Auto-renew','Paid','Unpaid','Next due','Next amount','Contact','Phone','Email','Notes']];
  L.forEach(k=>{const P=supPays(k),pd=P.reduce((a,p)=>a+supPayStat(p)[1],0),un=P.reduce((a,p)=>a+supPayStat(p)[2],0),n=supNext(k);
