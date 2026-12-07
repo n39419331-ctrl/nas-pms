@@ -2347,13 +2347,16 @@ async function offerDocx(d){
  z.file('word/document.xml',x);
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'})}
 // same letter as a PDF (A4, blank space on top for the letterhead) — layout measured from the approved sample
+/* owner's bank account printed on offer letters, per building */
+const OWNER_BANK={'P-5257':['ADCB Islamic','OBAID SAEED FADHEL SAEED ALHAMELI','14548628810001','AE870030014548628810001']};
+function ownerBankRows(pid){const b=OWNER_BANK[pid]||['Dubai Islamic Bank (DIB)','ABDULLA SAIF RASHED MOHAMMED ALNUAIMI','044520059955101','AE570240044520059955101'];return [['Bank Name:',' '+b[0]],['Account Holder Name:',' '+b[1]],['Account Number:',' '+b[2]],['IBAN:',' '+b[3]]]}
 function offerPDF(d){
  const NEW=d.kind==='New',{M,payee}=offerVals(d),{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'}),L=90.1,W=415.1,BOT=737,A=.891;
  const T=NEW?{date:192.2,title:220.5,ten:292.0,tops:[134.8,150.4]}:{date:192.2,title:220.5,ten:292.0,tops:[136.7]};
  const cl=v=>String(v==null?'':v).replace(/[^\x20-\xFF\u2019]/g,'?');
  const who=(M.TITLE?M.TITLE+' ':'')+M.NAME,B=(t)=>[cl(t),1],N=(t)=>[cl(t),0],cj=M.TITLE?3:0;
  const blocks=[];const P=(runs,o={})=>blocks.push({runs,...o}),H=t=>blocks.push({runs:[B(t)],h:1}),bank=a=>a.forEach((r,i)=>P([B(r[0]),N(r[1])],i<a.length-1?{tight:1}:{}));
- const BK_O=[['Bank Name:',' Dubai Islamic Bank (DIB)'],['Account Holder Name:',' ABDULLA SAIF RASHED MOHAMMED ALNUAIMI'],['Account Number:',' 044520059955101'],['IBAN:',' AE570240044520059955101']];
+ const BK_O=ownerBankRows(d.propId);
  const BK_M=[['Bank Name:',' DIB'],['Account Holder Name:',' NOUR ALDAIN SALEH PROPERTY MANAGEMENT AND GENERAL MAINTENANCE L.L.C S.P.C'],['Account Number:',' 097524237542301'],['IBAN:',' AE43 0240 0975 2423 7542 301']];
  P([B('Tenant:'),N(' '+who)],{tight:1,pitch:14.2});if(payee)P([B('Paying Company:'),N(' '+payee)],{tight:1,pitch:14.2});P([B('Property:'),N(' Apartment No. '+M.UNIT+', Building No. '+M.BLDG)],{gap:16.6});
  P([B('Dear '+who+',')]);P([N('We are pleased to offer you the tenancy of Apartment No. '+M.UNIT+', Building No. '+M.BLDG+', subject to the following terms and conditions:')]);
@@ -2363,22 +2366,23 @@ function offerPDF(d){
  P([N('The full annual rent shall be paid by '),B(M.PAYEE_THE),N((payee?' on behalf of the tenant ':' ')+'prior to the commencement of the tenancy.')]);
  P([N('The rent shall be paid to the property owner\u2019s designated bank account.')]);bank(BK_O);
  const mgmt=()=>{P([N("The property management fee shall be paid to the property management company's designated bank account:")]);bank(BK_M)};
- const gen=(last)=>{H((NEW?'8':'5')+'. General Terms');P([N('The tenant under this offer is '),B(who+','),N(' and the annual rent shall be paid by '),B(M.PAYEE_THE),N((payee?' on behalf of the tenant.':'.'))],{w:W-cj,pre:2.6,post:NEW?0:.8});
+ const gen=(k)=>{H((NEW?8+(k||0):5)+'. General Terms');P([N('The tenant under this offer is '),B(who+','),N(' and the annual rent shall be paid by '),B(M.PAYEE_THE),N((payee?' on behalf of the tenant.':'.'))],{w:W-cj,pre:2.6,post:NEW?0:.8});
   if(NEW)P([N('We look forward to completing the tenancy arrangements and welcoming '+who+' as the tenant of Apartment No. '+M.UNIT+', Building No. '+M.BLDG+'.')],{w:W-cj,pre:2.6});
   P([N('Yours sincerely,')]);P([B('NOUR ALDAIN SALEH PROPERTY MANAGEMENT AND GENERAL MAINTENANCE L.L.C S.P.C')]);P([N('Date: '+(NEW?'_______________________________':M.DATE_FULL))]);P([N('Signature:')])};
  if(!NEW){H('4. Property Management Fee');P([B('AED 630/- (Six Hundred Thirty UAE Dirhams only).')]);mgmt();gen()}
  else{blocks.push({blank:1});
-  H('4. Refundable Security Deposit');P([B('AED '+M.DEP+'/- ('+M.DEPWORDS+' UAE Dirhams only).')]);
+  const nd=!(d.deposit>0),k=nd?-1:0;
+  if(!nd){H('4. Refundable Security Deposit');P([B('AED '+M.DEP+'/- ('+M.DEPWORDS+' UAE Dirhams only).')]);
   P([N('The security deposit shall be refundable at the end of the tenancy, subject to the terms and conditions of the tenancy agreement and after settlement of any outstanding amounts or applicable deductions.')]);
-  P([N('The security deposit shall be paid to the property owner\u2019s designated bank account.')]);bank(BK_O);
-  H('5. Property Management Fee');P([B('AED '+M.FEE+'/- ('+M.FEEWORDS+' UAE Dirhams only).')]);mgmt();
-  H('6. Terms Regarding Change of Rental Payment Installments');
+  P([N('The security deposit shall be paid to the property owner\u2019s designated bank account.')]);bank(BK_O)}
+  H((5+k)+'. Property Management Fee');P([B('AED '+M.FEE+'/- ('+M.FEEWORDS+' UAE Dirhams only).')]);mgmt();
+  H((6+k)+'. Terms Regarding Change of Rental Payment Installments');
   P([N('This offer is based on the condition that the full annual rent shall be paid in one single payment.')]);
   P([N('Should the tenant decide to change the number of rental payments or request to pay the annual rent in multiple installments, this offer shall become null and void and shall no longer be valid. Any alternative payment arrangement shall only be considered after the tenant provides a valid salary certificate and an AECB credit report with a credit score of not less than 650, subject to approval of the proposed payment arrangement.')]);
-  H('7. Booking Payments and Non-Refundability');
-  P([N('Upon acceptance of this offer letter and payment of the booking amounts, which include the security deposit and property management fee, such amounts shall become non-refundable.')]);
-  P([N('In the event that the tenant cancels the booking or withdraws from renting the property for any reason, the property management company shall be entitled to '),B('forfeit the full booking amounts paid, including the security deposit and property management fee'),N(', without any obligation to refund such amounts to the tenant.')]);
-  gen()}
+  H((7+k)+'. Booking Payments and Non-Refundability');
+  P([N('Upon acceptance of this offer letter and payment of the booking amounts, which include '+(nd?'the':'the security deposit and')+' property management fee, such amounts shall become non-refundable.')]);
+  P([N('In the event that the tenant cancels the booking or withdraws from renting the property for any reason, the property management company shall be entitled to '),B('forfeit the full booking amounts paid, including '+(nd?'the':'the security deposit and')+' property management fee'),N(', without any obligation to refund such amounts to the tenant.')]);
+  gen(k)}
  const setF=b=>{doc.setFont('times',b?'bold':'normal')},FS=12;
  const wrap=(runs,fs,WW)=>{WW=WW||W;doc.setFontSize(fs);const toks=[];runs.forEach(([t,b])=>t.split(/(\s+)/).forEach(w=>{if(w!=='')toks.push([w,b])}));
   const lines=[[]];let x=0;toks.forEach(([w,b])=>{setF(b);const wd=doc.getTextWidth(w),sp=/^\s+$/.test(w);if(!sp&&x+wd>WW+.01&&lines[lines.length-1].length){lines.push([]);x=0}
@@ -2403,7 +2407,7 @@ function parkingPDF(d){
  const cl=v=>String(v==null?'':v).replace(/[^\x20-\xFF\u2019]/g,'?');
  const who=(M.TITLE?M.TITLE+' ':'')+M.NAME,B=(t)=>[cl(t),1],N=(t)=>[cl(t),0],cj=M.TITLE?3:0;
  const blocks=[];const P=(runs,o={})=>blocks.push({runs,...o}),H=t=>blocks.push({runs:[B(t)],h:1}),bank=a=>a.forEach((r,i)=>P([B(r[0]),N(r[1])],i<a.length-1?{tight:1}:{}));
- const BK_O=[['Bank Name:',' Dubai Islamic Bank (DIB)'],['Account Holder Name:',' ABDULLA SAIF RASHED MOHAMMED ALNUAIMI'],['Account Number:',' 044520059955101'],['IBAN:',' AE570240044520059955101']];
+ const BK_O=ownerBankRows(d.propId);
  const BK_M=[['Bank Name:',' DIB'],['Account Holder Name:',' NOUR ALDAIN SALEH PROPERTY MANAGEMENT AND GENERAL MAINTENANCE L.L.C S.P.C'],['Account Number:',' 097524237542301'],['IBAN:',' AE43 0240 0975 2423 7542 301']];
  M.DATE_FULL=fdl(d.start)||M.DATE_FULL;const FEE5=fn(PARK_FEE),FW=numWords(PARK_FEE).replace(/ UAE Dirhams/,'').replace(/ Only$/,'');
  P([B('Tenant:'),N(' '+who)],{tight:1,pitch:14.2});P([B('Property:'),N(' Apartment No. '+M.UNIT+', Building No. '+M.BLDG)],{gap:16.6});
@@ -2500,7 +2504,7 @@ function tenantForm(t){
   <div class="eidbox" style="margin-top:12px"><b>Offer letter</b> <span class="hint">Lease “New” uses the new-tenant letter, “Renewal” uses the renewal letter. Name, unit, rent and dates come from above — everything else stays as in your templates.</span>
    <div class="grid g3" style="margin-top:8px"><div><label>Title</label><select data-k="title"><option value="Mr." ${n.title==='Mr.'||!n.title?'selected':''}>Mr.</option><option ${n.title==='Mrs.'?'selected':''}>Mrs.</option><option ${n.title==='Ms.'?'selected':''}>Ms.</option><option value="-" ${n.title==='-'?'selected':''}>No title (company)</option></select></div>
    <div style="grid-column:span 2"><label>Paying company <span class="hint">(leave empty if the tenant pays)</span></label><input data-k="payer" value="${esc(n.payer||'')}" placeholder="e.g. Ministry of Defence"></div>
-   <div><label>Management fee <span class="hint">(new tenants: 5% of the annual rent + 5% VAT, you can change it — renewal letter keeps AED 630)</span></label><input data-k="mgmtFee" type="number" step="0.01" value="${esc(n.mgmtFee||'')}" placeholder="auto from the rent"></div><div class="hint" style="align-self:end">Security deposit is taken from “Security deposit” in the lease details above.</div></div>
+   <div><label>Management fee <span class="hint">(new tenants: 5% of the annual rent + 5% VAT, you can change it — renewal letter keeps AED 630)</span></label><input data-k="mgmtFee" type="number" step="0.01" value="${esc(n.mgmtFee||'')}" placeholder="auto from the rent"></div><div class="hint" style="align-self:end">Security deposit is taken from “Security deposit” in the lease details above.<label style="display:flex;gap:6px;align-items:center;margin-top:6px;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--ink)"><input type="checkbox" id="ofDep" checked style="width:auto"> Include security deposit in the offer letter</label></div></div>
    <div style="margin-top:8px"><button class="btn pri sm" id="ofGen" type="button">Create offer letter (PDF) &amp; attach</button> <button class="btn sm" id="ofWord" type="button">Word copy</button> <span class="hint" id="ofSt"></span></div></div>
   <p class="hint">Selecting a unit puts this tenant's name, mobile and lease details on that unit in the Property List.</p>
   ${t?'<div><button class="btn sm danger" id="tdel">Delete tenant</button></div>':''}`,ov=>{
@@ -2569,8 +2573,8 @@ function tenantForm(t){
  const feeSync=()=>{if(!feeDirty)feeIn.value=feeOf()};feeIn.oninput=()=>{feeDirty=feeIn.value!==''&&+feeIn.value!==feeOf()};
  ['actual','tawthiq'].forEach(k=>o.querySelector('[data-l='+k+']').addEventListener('input',feeSync));feeSync();
  const genOffer=async(word)=>{const q=k=>o.querySelector('[data-k='+k+']').value.trim(),l=k=>o.querySelector('[data-l='+k+']').value;
-  const rent=+l('actual')>0?+l('actual'):+l('tawthiq'),d={name:q('name'),unit:q('unit'),title:q('title')==='-'?'':q('title'),payee:q('payer'),rent,start:l('start'),end:l('end'),bldg:String(prop(n.propId).no||'').replace('-','/'),kind:l('lease')==='Renewal'?'Renewal':'New',deposit:+l('deposit')||0,fee:+q('mgmtFee')||0};
-  const miss=[!d.name&&'name',!d.unit&&'unit',!(d.rent>0)&&'annual rent',!d.start&&'start date',!d.end&&'end date',d.kind==='New'&&!(d.deposit>0)&&'security deposit',d.kind==='New'&&!(d.fee>0)&&'management fee'].filter(Boolean);
+  const rent=+l('actual')>0?+l('actual'):+l('tawthiq'),d={name:q('name'),unit:q('unit'),title:q('title')==='-'?'':q('title'),payee:q('payer'),rent,start:l('start'),end:l('end'),bldg:String(prop(n.propId).no||'').replace('-','/'),kind:l('lease')==='Renewal'?'Renewal':'New',deposit:$('#ofDep',o).checked?(+l('deposit')||0):0,fee:+q('mgmtFee')||0,propId:n.propId};
+  const miss=[!d.name&&'name',!d.unit&&'unit',!(d.rent>0)&&'annual rent',!d.start&&'start date',!d.end&&'end date',d.kind==='New'&&$('#ofDep',o).checked&&!(d.deposit>0)&&'security deposit',d.kind==='New'&&!(d.fee>0)&&'management fee'].filter(Boolean);
   if(miss.length){toast('Fill in the '+miss.join(', ')+' first');return}
   try{const blob=word?await offerDocx(d):offerPDF(d),nm=offerFile(d.name,d.unit).replace(/\.docx$/,word?'.docx':'.pdf'),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
    if(word){$('#ofSt',o).textContent='Word copy downloaded.';return}
