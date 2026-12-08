@@ -2933,7 +2933,7 @@ function rcDups(pid){const L=((S.stmt&&S.stmt.entries)||[]).filter(e=>e.propId==
  L.forEach(e=>{if(seen.has(e.grp))return;const d=rcDupOf(pid,e.unit,e.credit,e.date,e.desc,e.grp,e.chq);if(d&&!seen.has(d.grp)&&!(e.dupOk&&d.dupOk)){out.push([e,d]);seen.add(e.grp);seen.add(d.grp)}});return out}
 function postRent(o){if(!o.force){const dup=rcDupOf(o.propId,o.unit,o.amount,o.date,o.desc,null,o.chq&&o.chq!=='-'?o.chq:'');if(dup&&!confirm('Unit '+o.unit+' — AED '+fa(+o.amount)+' is already in Rent Collection on '+fd(dup.date)+' ('+(dup.desc||'')+').\n\nAdd it again?')){toast('Not added — already in Rent Collection ('+fd(dup.date)+')');try{actLog('Rent Collection: duplicate not added — unit '+o.unit+' AED '+fa(+o.amount)+' (already on '+fd(dup.date)+')',o.propId)}catch(_){}return false}}const g=uid(),base={propId:o.propId,grp:g,date:o.date,tenant:o.tenant,unit:String(o.unit),method:o.method,chq:o.chq&&o.chq!=='-'?o.chq:'',receiptNo:o.receiptNo||''};
  S.stmt.entries.push({...base,id:uid(),kind:'rent',desc:o.desc||'Rent',debit:0,credit:+o.amount});
- if(o.fee!==false&&!(/parking/i.test(o.desc||'')&&!/rent|instal/i.test(o.desc||''))&&feeAmount(+o.amount,o.propId)>0)S.stmt.entries.push({...base,id:uid(),kind:'fee',desc:feeDesc(o.propId),debit:feeAmount(+o.amount,o.propId),credit:0})}
+ if(o.fee!==false&&feeAmount(+o.amount,o.propId)>0)S.stmt.entries.push({...base,id:uid(),kind:'fee',desc:feeDesc(o.propId),debit:feeAmount(+o.amount,o.propId),credit:0})}
 function dropReceiptEntries(r){S.stmt.entries=S.stmt.entries.filter(e=>!(e.receiptNo===r.no&&e.propId===r.propId))}
 const STARS='*********';
 // Balance runs only on our charges (debits); rent received shows stars and is never totalled
@@ -5539,6 +5539,10 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
  const r=S.stmt.entries.find(e=>e.propId==='P-891'&&e.kind==='rent'&&String(e.unit)==='702'&&+e.credit===30000&&/parking/i.test(e.desc||''));
  if(r){const f=S.stmt.entries.find(e=>e.grp===r.grp&&e.kind==='fee');if(f){const w=feeAmount(27500,'P-891');t+=(+f.debit||0)-w;f.debit=w;n++}}
  S.settings.feeParking=1;save();if(n)try{actLog('Management fee removed from parking ('+n+' line(s), AED '+fa2(t)+')','P-891')}catch(_){}})();
+(function feeParkingBack(){S.settings=S.settings||{};if(S.settings.feeParkingBack)return;const E=(S.stmt&&S.stmt.entries)||[];let n=0;
+ E.filter(e=>e.kind==='rent'&&/parking/i.test(e.desc||'')&&+e.credit>0).forEach(r=>{const f=E.find(x=>x.grp===r.grp&&x.kind==='fee'),w=feeAmount(+r.credit,r.propId);if(!(w>0))return;
+  if(f){if(Math.abs((+f.debit||0)-w)>0.005){f.debit=w;n++}}else{S.stmt.entries.push({propId:r.propId,grp:r.grp,date:r.date,tenant:r.tenant,unit:r.unit,method:r.method,chq:r.chq||'',receiptNo:r.receiptNo||'',id:uid(),kind:'fee',desc:feeDesc(r.propId),debit:w,credit:0});n++}});
+ S.settings.feeParkingBack=1;save();if(n)try{actLog('Management fee added back on parking ('+n+' line(s))','P-891')}catch(_){}})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
