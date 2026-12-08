@@ -5543,6 +5543,9 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
  E.filter(e=>e.kind==='rent'&&/parking/i.test(e.desc||'')&&+e.credit>0).forEach(r=>{const f=E.find(x=>x.grp===r.grp&&x.kind==='fee'),w=feeAmount(+r.credit,r.propId);if(!(w>0))return;
   if(f){if(Math.abs((+f.debit||0)-w)>0.005){f.debit=w;n++}}else{S.stmt.entries.push({propId:r.propId,grp:r.grp,date:r.date,tenant:r.tenant,unit:r.unit,method:r.method,chq:r.chq||'',receiptNo:r.receiptNo||'',id:uid(),kind:'fee',desc:feeDesc(r.propId),debit:w,credit:0});n++}});
  S.settings.feeParkingBack=1;save();if(n)try{actLog('Management fee added back on parking ('+n+' line(s))','P-891')}catch(_){}})();
+(function rc891_305(){S.settings=S.settings||{};if(S.settings.rc891_305)return;S.stmt=S.stmt||{entries:[]};const E=S.stmt.entries;
+ if(!E.some(e=>e.propId==='P-891'&&String(e.unit)==='305'&&e.kind==='rent'&&Math.abs((+e.credit||0)-45000)<1)){postRent({propId:'P-891',date:'2026-12-08',tenant:'Haddaf Abdulla Saleh Mohammed Alameri',unit:'305',method:'Bank Transfer',chq:'',amount:45000,desc:'Rental Payment – 2nd Instalment',receiptNo:'',force:1});try{actLog('Rent Collection: unit 305 Rental Payment – 2nd Instalment AED 45,000 (Ministry of Defense bank transfer 08/12/2026)','P-891')}catch(_){}}
+ S.settings.rc891_305=1;save()})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
