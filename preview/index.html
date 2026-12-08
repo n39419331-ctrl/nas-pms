@@ -2003,14 +2003,14 @@ function chqSettle(id){const c=(S.cheques||[]).find(x=>x.id===id);if(!c)return;c
   <div style="display:none"><label>Rent Collection description</label><input id="csdesc" value="${esc(desc)}"></div>
   <div style="margin-top:8px"><button class="btn sm" type="button" id="csfB">📎 Attach (transfer receipt, cheque copy…)</button> <span class="hint">Saved on the cheque and uploaded to SharePoint: Tenants › ${esc(c.unit)} › Cheques & receipts</span><div id="csfL" class="hint" style="margin-top:4px"></div></div><p class="hint" id="csh"></p>`,()=>{
   const v=(o.querySelector('[name=csx]:checked')||{}).value,d=$('#csd',o).value,amt=+$('#csa',o).value,ref=$('#csr',o).value.trim(),ds=$('#csdesc',o).value.trim()||desc;if(!d||!(amt>0)){toast('Enter the date and amount');return false}
-  const post=(meth,chq)=>{return; /* cheque Payment never posts to Rent Collection */S.stmt.entries=S.stmt.entries||[];const n0=S.stmt.entries.length;postRent({propId:c.propId,desc:ds,date:d,tenant:c.payer,unit:c.unit,method:meth,chq,amount:amt,receiptNo:ref||c.receiptNo||'',...(isDep?{fee:false}:{})});S.stmt.entries.slice(n0).forEach(e=>{e.src='chqset';e.setOf=c.id})};
+  const post=(meth,chq)=>{S.stmt.entries=S.stmt.entries||[];const z=x=>String(x||'').trim().replace(/^0+/,''),U=x=>String(x||'').trim().toUpperCase(),old=S.stmt.entries.filter(e=>e.propId===c.propId&&e.kind==='rent'&&(e.chqId===c.id||(U(e.unit)===U(c.unit)&&e.chq&&z(e.chq)===z(c.chqNo))));let nx0=null;if(!old.length&&!isDep){try{nx0=chqNextDesc(c)}catch(_){}}const ds2=(old[0]&&old[0].desc)||(nx0&&nx0.desc)||ds,tn=(old[0]&&old[0].tenant)||c.rcTenant||c.payer;if(old.length){const G=new Set(old.map(e=>e.grp));S.stmt.entries=S.stmt.entries.filter(e=>!(e.propId===c.propId&&G.has(e.grp)))}const n0=S.stmt.entries.length;postRent({propId:c.propId,desc:ds2,tenant:tn,date:d,unit:c.unit,method:meth,chq,amount:amt,receiptNo:ref||c.receiptNo||'',...(isDep?{fee:false}:{})});S.stmt.entries.slice(n0).forEach(e=>{e.src='chqset';e.setOf=c.id})};
   S.stmt.entries=(S.stmt.entries||[]).filter(e=>e.setOf!==c.id);
-  if(v==='dep'){c.status='Deposited';c.depositDate=d;c.rcLater=0;c.rcPosted=1;post('Cheque',c.chqNo);c.notice=c.notice&&/received as|replaced by/i.test(c.notice)?'':c.notice||''}
+  if(v==='dep'){c.status='Deposited';c.depositDate=d;c.rcLater=0;c.rcPosted=0;chqAutoRC(c,1);c.notice=c.notice&&/received as|replaced by/i.test(c.notice)?'':c.notice||''}
   else if(v==='tr'||v==='cash'){c.status='Returned';c.rcLater=0;c.rcPosted=1;c.notice=v==='tr'?'Received as bank transfer':'Received in cash';c.setDate=d;c.setAmt=amt;c.setRef=ref;post(v==='tr'?'Bank Transfer':'Cash','')}
   else{const nn=$('#cnn',o).value.trim();if(!nn){toast('Enter the new cheque number');return false}c.status='Returned';c.rcLater=0;c.notice='Replaced by cheque '+nn;
    S.cheques.push({id:uid(),propId:c.propId,chqNo:nn,bank:$('#cnb',o).value.trim(),payer:c.payer,unit:c.unit,amount:amt,chqDate:$('#cnd',o).value||c.chqDate,receivedDate:d,receiptNo:'',status:'Received',depositDate:'',clearedDate:'',payFor:c.payFor||'',note:c.note||'',rcLater:0,rcPosted:1,...(c.cStart?{cStart:c.cStart,cEnd:c.cEnd,cAmt:c.cAmt}:{}),files:[]})}
   if(PF.length){c.files=(c.files||[]).concat(PF);try{if(spOn())setTimeout(()=>spSync(true,true,!!spSt().auto),400)}catch(_){}}
-  save();render();toast(v==='new'?'Cheque returned — new cheque added':'Saved — not added to Rent Collection')},'Save');
+  save();render();toast(v==='new'?'Cheque returned — new cheque added':'Saved — added to Rent Collection')},'Save');
  const up=()=>{const v=(o.querySelector('[name=csx]:checked')||{}).value;$('#csn',o).style.display=v==='new'?'':'none';$('#csh',o).innerHTML=(v==='dep'?'Cheque → <b>Deposited</b>.':v==='new'?'Cheque → <b>Returned</b> (NOTICE: Replaced by cheque …); the new cheque is added.':'Cheque → <b>Returned</b> (NOTICE: Received '+(v==='tr'?'as bank transfer':'in cash')+').')+' Nothing goes to Rent Collection.'};
  o.querySelectorAll('[name=csx]').forEach(r=>r.onchange=up);up();
  const shF=()=>{$('#csfL',o).innerHTML=PF.map((x,i)=>`📎 ${esc(x.name)} <a href="#" data-rf="${i}" style="color:var(--red)">✕</a>`).join(' &nbsp; ')};
@@ -5176,7 +5176,7 @@ function rcCanon(d,o,n,part){d=String(d);const i=d.indexOf(o.tok);let pre=d.slic
 function chqNextDesc(c){const L=chqRcLines(c);for(let i=L.length-1;i>=0;i--){const o=rcOrdOf(L[i].desc);if(o){const pt=/part\s+of/i.test(L[i].desc)&&!/last\s+part|remaining/i.test(L[i].desc);return {desc:rcCanon(L[i].desc,o,pt?o.n:o.n+1,pt),tenant:L[i].tenant}}}
  const B=((S.stmt&&S.stmt.entries)||[]).filter(e=>e.propId===c.propId&&e.kind==='rent'&&+e.credit>0&&rcOrdOf(e.desc)&&!/deposit|parking/i.test(e.desc)).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
  const n=L.length+1;if(B){const o=rcOrdOf(B.desc);return {desc:rcCanon(B.desc,o,n,false),tenant:L.length?L[L.length-1].tenant:''}}return {desc:'Rental Payment – '+rcOrdSfx(n)+' Instalment',tenant:''}}
-function chqAutoRC(c){if(!c||c.rcLater||c.status!=='Cleared')return;const f=chqFor(c);if(f&&!/^rent/i.test(f))return;
+function chqAutoRC(c,dep){if(!c||c.rcLater||!(c.status==='Cleared'||(dep&&c.status==='Deposited')))return;const f=chqFor(c);if(f&&!/^rent/i.test(f))return;
  const z=s=>String(s||'').replace(/^0+/,''),E=(S.stmt&&S.stmt.entries)||[];
  if(E.some(e=>e.propId===c.propId&&e.kind==='rent'&&String(e.unit).toUpperCase()===String(c.unit).toUpperCase()&&e.chq&&z(e.chq)===z(c.chqNo)&&Math.abs((+e.credit||0)-(+c.amount||0))<1))return; // already in Rent Collection
  const nx=chqNextDesc(c);c.rcLater=1;c.rcPosted=0;c.toRC=1;c.rcDesc=nx.desc;if(nx.tenant)c.rcTenant=nx.tenant;try{toast('Added to Rent Collection: '+nx.desc+' – AED '+fa(c.amount))}catch(_){}}
@@ -5483,6 +5483,27 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
   if(fs){fs.payments=[];fs.inspections=[];fs.note=fs.note.replace(/ Payments kept as in the tracker.*$/,' No payment schedule in the file — add it when known. The 4 x 2,152.50 payments in the tracker were moved to the MAF contract (they match MAF: 8,200 + VAT = 8,610).')}
   save();try{actLog('Supplier contracts: MAF Fire 146 contract added (payments/visits moved from Firestone)','P-146')}catch(_){}}
  S.settings.supMaf146=1})();
+(function supTrk12(){S.settings=S.settings||{};if(S.settings.supTrk12)return;S.contracts=S.contracts||[];const SRC=' Source: Building_Service_Contracts_Tracker12.xlsx (08/12/2026).';let u=[];const P=o=>Object.assign({id:uid(),files:[]},o),V=(t,d)=>({id:uid(),type:t,planned:d,actual:'',by:'',findings:'',next:'',files:[]});
+ const aj=S.contracts.find(k=>k.propId==='P-146'&&/al jassim/i.test(k.supplier||'')&&k.start==='2026-09-16');
+ if(aj){const p=(aj.payments||[]).find(p=>p.due==='2026-09-16');if(p&&!p.paidDate){p.paidDate='2026-09-16';u.push('146 Al Jassim paid date')}}
+ const fs=S.contracts.find(k=>k.propId==='P-146'&&/fire ?stone/i.test(k.supplier||''));
+ if(fs){fs.payments=fs.payments||[];if(!fs.payments.some(p=>+p.amount===18274)){fs.payments.push(P({due:'2026-09-10',amount:18274,status:'Paid',paidAmt:18274,paidDate:'2026-09-10',method:'',ref:''}));u.push('146 Firestone payment 18,274')}
+  fs.inspections=fs.inspections||[];if(!fs.inspections.some(i=>i.planned==='2026-01-10')){fs.inspections.push(V('Visit','2026-01-10'));}fs.note=(fs.note||'')+' Tracker: payment AED 18,274 paid 10/09/2026; visit 10/01/2026.'+SRC}
+ const ta=S.contracts.find(k=>k.propId==='P-5257'&&/^talent/i.test(k.supplier||''));
+ if(ta){Object.assign(ta,{supplier:'Talent Technical Services Co. LLC',value:7700,vat:true,freq:'h',
+   payments:[P({due:'2026-09-01',amount:4388,status:'Paid',paidAmt:4388,paidDate:'2026-08-30',method:'',ref:''}),P({due:'2027-03-01',amount:3697,status:'Unpaid'})],
+   inspections:['2026-12-01','2027-03-01','2027-06-01','2027-09-01'].map(d=>V('Quarterly PPM',d)),
+   note:((ta.note||'')+' Scope: Fire Fighting, Fire Alarm, Emergency Exit Lights & Extinguishers. Contract value AED 8,085 incl. VAT; 1st payment AED 4,388 paid 30/08/2026, balance AED 3,697 due 01/03/2027.'+SRC).trim()});u.push('5257 Talent value/payments/visits')}
+ const sa=S.contracts.find(k=>k.propId==='P-346'&&/safari/i.test(k.supplier||'')&&k.start==='2025-10-12');
+ if(sa&&!S.contracts.some(k=>k.propId==='P-346'&&/safari/i.test(k.supplier||'')&&k.start==='2026-10-12')){sa.status='Renewed';
+  S.contracts.push({id:uid(),propId:'P-346',supplier:sa.supplier,service:sa.service,contractNo:'',start:'2026-10-12',end:'2027-10-11',value:0,vat:false,freq:'c',notice:sa.notice||60,autoRenew:!!sa.autoRenew,contact:sa.contact||'',phone:sa.phone||'',email:sa.email||'',status:'Active',renewedFrom:sa.id,note:'Elevators (2x lifts, G+6, 7 stops). Contract value not given in the tracker. Payment AED 2,750 paid 13/10/2026.'+SRC,files:[],
+   payments:[P({due:'2026-10-13',amount:2750,status:'Paid',paidAmt:2750,paidDate:'2026-10-13',method:'',ref:''})],inspections:[]});u.push('346 Safari renewed 2026-27 + payment 2,750')}
+ S.settings.supTrk12=1;if(u.length){save();try{actLog('Supplier contracts updated from Tracker12: '+u.join('; '),S.cur)}catch(_){}}})();
+(function rcTr891(){S.settings=S.settings||{};if(S.settings.rcTr891)return;const E=(S.stmt&&S.stmt.entries)||[];let n=0;
+ (S.cheques||[]).filter(c=>c.propId==='P-891'&&c.status==='Returned'&&/received as bank transfer|received in cash/i.test(c.notice||'')).forEach(c=>{const z=x=>String(x||'').replace(/^0+/,''),m=/cash/i.test(c.notice)?'Cash':'Bank Transfer';
+  const L=E.filter(e=>e.propId===c.propId&&String(e.unit)===String(c.unit)&&e.chq&&z(e.chq)===z(c.chqNo));const G=new Set(L.map(e=>e.grp));
+  E.forEach(e=>{if(e.propId===c.propId&&G.has(e.grp)){e.method=m;e.chq='';e.date=c.setDate||e.date;e.setOf=c.id;e.src='chqset';if(e.kind==='rent'&&+c.setAmt>0)e.credit=+c.setAmt;n++}})});
+ S.settings.rcTr891=1;if(n){save();try{actLog('Rent Collection: cheques paid by bank transfer now shown as Bank Transfer ('+n+' lines)','P-891')}catch(_){}}})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
