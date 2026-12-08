@@ -2476,7 +2476,7 @@ function tenantForm(t){
  const f=(k,l,ty='text',ph='')=>`<div><label>${l}</label><input data-k="${k}" type="${ty}" value="${esc(n[k])}" placeholder="${ph}"></div>`;
  const U=units(n.propId);
  const u0=U.find(x=>String(x.unit)===String(n.unit)),curT=t&&tenantCurrent(t);
- const L=curT&&u0?{lease:u0.lease,start:u0.start,end:u0.end,tawthiq:u0.tawthiq,actual:u0.actual,deposit:u0.deposit}:{lease:'New',start:'',end:'',tawthiq:u0?u0.tawthiq:'',actual:u0?u0.actual:'',deposit:u0&&u0.deposit?u0.deposit:''};
+ const L=u0&&(curT||(String(u0.tenant||'').trim().toLowerCase()===String((t&&t.name)||'').trim().toLowerCase()&&t))?{lease:u0.lease,start:u0.start,end:u0.end,tawthiq:u0.tawthiq,actual:u0.actual,deposit:u0.deposit}:{lease:'New',start:'',end:'',tawthiq:u0?u0.tawthiq:'',actual:u0?u0.actual:'',deposit:u0&&u0.deposit?u0.deposit:''};
  const o=modal(`<h3>${t?'Edit tenant — '+esc(t.name):'Add tenant'}</h3>
   <div class="eidbox"><b>Emirates ID</b> <span class="hint">Upload the front and back — photo, scan or PDF. The details below fill in automatically.</span>
    <div class="grid g2" style="margin-top:8px"><div><label>Front</label><input type="file" accept="image/*,.pdf" data-side="Front"></div><div><label>Back</label><input type="file" accept="image/*,.pdf" data-side="Back"></div></div>
@@ -2513,7 +2513,7 @@ function tenantForm(t){
    if(n.eid&&!/^784-\d{4}-\d{7}-\d$/.test(n.eid)){const d=n.eid.replace(/\D/g,'');if(d.length===15)n.eid=`${d.slice(0,3)}-${d.slice(3,7)}-${d.slice(7,14)}-${d.slice(14)}`;else if(!confirm('The Emirates ID number does not look like 784-XXXX-XXXXXXX-X. Save anyway?'))return false}
    if(n.unit){const other=S.tenants.find(x=>x.id!==n.id&&x.propId===n.propId&&String(x.unit)===String(n.unit)&&tenantCurrent(x));
     const u=U.find(x=>String(x.unit)===String(n.unit));if(u){u.tenant=n.name;if(n.mobile)u.phone=n.mobile;u.status='Occupied';
-     const lv={};ov.querySelectorAll('[data-l]').forEach(el=>lv[el.dataset.l]=el.value);u.lease=lv.lease;u.start=lv.start;u.end=lv.end;
+     const lv={};ov.querySelectorAll('[data-l]').forEach(el=>lv[el.dataset.l]=el.value);if(lv.lease)u.lease=lv.lease;if(lv.start)u.start=lv.start;if(lv.end)u.end=lv.end;/* empty boxes never wipe the Property List */
      if(lv.tawthiq!=='')u.tawthiq=+lv.tawthiq;if(lv.actual!=='')u.actual=+lv.actual;/* Actual Amount is never cleared */if(lv.deposit!=='')u.deposit=+lv.deposit}}
    if(oldUnit&&String(oldUnit)!==String(n.unit)){const u=U.find(x=>String(x.unit)===String(oldUnit));if(u&&String(u.tenant).trim().toLowerCase()===String(oldName).trim().toLowerCase()){u.tenant='';u.status='Vacant'}}
    n.files=n.files.filter(id=>!removed.includes(id));n.docs=n.docs.filter(d=>!removedD.includes(d.id));
@@ -5507,6 +5507,10 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
 (function actRestore891(){S.settings=S.settings||{};if(S.settings.actR891)return;const U=(S.units||{})['P-891']||[];let n=[];
  [['107',75000],['503',110000],['504',99750],['706',75000],['RTGF01',262500]].forEach(([k,a])=>{const u=U.find(x=>String(x.unit).trim()===k);if(u&&(u.actual===''||u.actual==null||+u.actual===0)){u.actual=a;n.push(k+' '+a)}});
  S.settings.actR891=1;if(n.length){save();try{actLog('Actual Amount restored (from Property List 891.xlsx): '+n.join(', '),'P-891')}catch(_){}}})();
+(function dates891(){S.settings=S.settings||{};if(S.settings.dates891)return;const U=(S.units||{})['P-891']||[];let n=[];
+ [['107','2025-12-27','2026-12-26','Renewal'],['504','2026-06-14','2027-06-13','Renewal'],['706','2026-08-08','2027-08-07','Renewal'],['RTGF01','2026-11-24','2027-11-23','Renewal'],['503','2026-12-01','2027-11-30','New'],['703','2026-12-01','2027-11-30','New']].forEach(([k,a,b,l])=>{const u=U.find(x=>String(x.unit).trim()===k);if(u&&!u.start&&!u.end){u.start=a;u.end=b;u.lease=l;n.push(k)}});
+ const u703=U.find(x=>String(x.unit).trim()==='703');if(u703&&(u703.actual===''||u703.actual==null))u703.actual=110000;
+ S.settings.dates891=1;if(n.length){save();try{actLog('Property List contract dates restored from cheques / office list: '+n.join(', '),'P-891')}catch(_){}}})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
