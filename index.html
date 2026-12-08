@@ -1346,7 +1346,7 @@ function unitForm(i){
    <div><label>Status</label><select data-k="status"><option ${u.status==='Occupied'?'selected':''}>Occupied</option><option ${u.status==='Vacant'?'selected':''}>Vacant</option></select></div>
    <div style="grid-column:span 3">${f('note','Note')}</div></div>
    ${i>=0?'<div style="margin-top:10px"><button class="btn sm danger" id="del">Delete unit</button></div>':''}`,ov=>{
-    ov.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;let v=el.value;if(['sqm','tawthiq','actual','nextRent','deposit'].includes(k))v=v===''?'':+v;u[k]=v});
+    ov.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;let v=el.value;if(['sqm','tawthiq','actual','nextRent','deposit'].includes(k))v=v===''?'':+v;if(k==='actual'&&v===''&&u.actual!==''&&u.actual!=null)return;u[k]=v});
     if(!String(u.unit).trim()){toast('Unit # is required');return false}
     if(i>=0)U[i]=u;else U.push(u);save();render();toast('Saved')});
   const d=$('#del',o);if(d)d.onclick=()=>{if(confirm('Delete unit '+u.unit+'?')){U.splice(i,1);save();o.remove();render()}};
@@ -2476,7 +2476,7 @@ function tenantForm(t){
  const f=(k,l,ty='text',ph='')=>`<div><label>${l}</label><input data-k="${k}" type="${ty}" value="${esc(n[k])}" placeholder="${ph}"></div>`;
  const U=units(n.propId);
  const u0=U.find(x=>String(x.unit)===String(n.unit)),curT=t&&tenantCurrent(t);
- const L=curT&&u0?{lease:u0.lease,start:u0.start,end:u0.end,tawthiq:u0.tawthiq,actual:u0.actual,deposit:u0.deposit}:{lease:'New',start:'',end:'',tawthiq:u0?u0.tawthiq:'',actual:'',deposit:u0&&u0.deposit?u0.deposit:''};
+ const L=curT&&u0?{lease:u0.lease,start:u0.start,end:u0.end,tawthiq:u0.tawthiq,actual:u0.actual,deposit:u0.deposit}:{lease:'New',start:'',end:'',tawthiq:u0?u0.tawthiq:'',actual:u0?u0.actual:'',deposit:u0&&u0.deposit?u0.deposit:''};
  const o=modal(`<h3>${t?'Edit tenant — '+esc(t.name):'Add tenant'}</h3>
   <div class="eidbox"><b>Emirates ID</b> <span class="hint">Upload the front and back — photo, scan or PDF. The details below fill in automatically.</span>
    <div class="grid g2" style="margin-top:8px"><div><label>Front</label><input type="file" accept="image/*,.pdf" data-side="Front"></div><div><label>Back</label><input type="file" accept="image/*,.pdf" data-side="Back"></div></div>
@@ -2514,7 +2514,7 @@ function tenantForm(t){
    if(n.unit){const other=S.tenants.find(x=>x.id!==n.id&&x.propId===n.propId&&String(x.unit)===String(n.unit)&&tenantCurrent(x));
     const u=U.find(x=>String(x.unit)===String(n.unit));if(u){u.tenant=n.name;if(n.mobile)u.phone=n.mobile;u.status='Occupied';
      const lv={};ov.querySelectorAll('[data-l]').forEach(el=>lv[el.dataset.l]=el.value);u.lease=lv.lease;u.start=lv.start;u.end=lv.end;
-     if(lv.tawthiq!=='')u.tawthiq=+lv.tawthiq;u.actual=lv.actual===''?'':+lv.actual;if(lv.deposit!=='')u.deposit=+lv.deposit}}
+     if(lv.tawthiq!=='')u.tawthiq=+lv.tawthiq;if(lv.actual!=='')u.actual=+lv.actual;/* Actual Amount is never cleared */if(lv.deposit!=='')u.deposit=+lv.deposit}}
    if(oldUnit&&String(oldUnit)!==String(n.unit)){const u=U.find(x=>String(x.unit)===String(oldUnit));if(u&&String(u.tenant).trim().toLowerCase()===String(oldName).trim().toLowerCase()){u.tenant='';u.status='Vacant'}}
    n.files=n.files.filter(id=>!removed.includes(id));n.docs=n.docs.filter(d=>!removedD.includes(d.id));
    Promise.all([...added.filter(a=>n.files.includes(a.id)).map(a=>IDB.put(a)),...removed.map(id=>IDB.del(id)),...addedD.filter(a=>n.docs.some(d=>d.id===a.id)).map(a=>IDB.put(a)),...removedD.map(id=>IDB.del(id))]).catch(()=>toast('Could not store the files in this browser'));
@@ -5504,6 +5504,9 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
   const L=E.filter(e=>e.propId===c.propId&&String(e.unit)===String(c.unit)&&e.chq&&z(e.chq)===z(c.chqNo));const G=new Set(L.map(e=>e.grp));
   E.forEach(e=>{if(e.propId===c.propId&&G.has(e.grp)){e.method=m;e.chq='';e.date=c.setDate||e.date;e.setOf=c.id;e.src='chqset';if(e.kind==='rent'&&+c.setAmt>0)e.credit=+c.setAmt;n++}})});
  S.settings.rcTr891=1;if(n){save();try{actLog('Rent Collection: cheques paid by bank transfer now shown as Bank Transfer ('+n+' lines)','P-891')}catch(_){}}})();
+(function actRestore891(){S.settings=S.settings||{};if(S.settings.actR891)return;const U=(S.units||{})['P-891']||[];let n=[];
+ [['107',75000],['503',110000],['504',99750],['706',75000],['RTGF01',262500]].forEach(([k,a])=>{const u=U.find(x=>String(x.unit).trim()===k);if(u&&(u.actual===''||u.actual==null||+u.actual===0)){u.actual=a;n.push(k+' '+a)}});
+ S.settings.actR891=1;if(n.length){save();try{actLog('Actual Amount restored (from Property List 891.xlsx): '+n.join(', '),'P-891')}catch(_){}}})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
