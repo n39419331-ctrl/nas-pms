@@ -2882,6 +2882,7 @@ const stmtView=e=>{const fee=e.kind==='fee',d=String(e.desc||''),rent=/^rent(al)
  else if(rent){const W=['','First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth'],m=d.match(/\b(\d+)(?:st|nd|rd|th)\b/i);let o=m?(W[+m[1]]||''):'';
   if(!o){const w=d.match(/\b(first|second|third|fourth|fifth|sixth)\b/i);if(w)o=w[1][0].toUpperCase()+w[1].slice(1).toLowerCase()}
   desc='Prop- Apartment Rent'+(o?' / '+o+' payment ':' ')}
+ else if(d.trim()&&!/^prop\s*-/i.test(d.trim()))desc='Prop- '+d.trim()+' '; /* every line follows the office wording: always starts with “Prop- ” */
  if(!fee&&d.trim().length>60)desc=d.trim(); /* a long explanation is written exactly as typed */
  if(!fee&&d.trim().length<=60&&bldNo(e.propId)==='146'){if(/^apartment rent/i.test(d.trim()))desc='Prop- '+d.trim()+' ';else if(rent&&desc==='Prop- Apartment Rent '){const w=rcOrd(e);if(w)desc='Prop- Apartment Rent / '+w+' '}desc=desc.replace(/ payment $/,' Payment ')}
  return {desc,tenant:fee?'':e.tenant,unit:fee?'':e.unit,method:fee?'':(/^bank\s*transfer$/i.test(String(e.method||'').trim())?'Transfer':e.method),chq:fee?'':(e.chq||''),debit:e.debit>0?e.debit:0,credit:e.credit>0?e.credit:0}};
