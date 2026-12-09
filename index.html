@@ -5651,6 +5651,17 @@ setInterval(subLockCheck,3000);setTimeout(subLockCheck,500);
  S.settings.chq84dec=1;if(n){try{actLog(n+' new cheques added for Villa 84 from SharePoint cheque list','P-84')}catch(_){}}save()})();
 (function rtgChq85(){S.settings=S.settings||{};if(S.settings.rtgChq85)return;let n=0;((S.stmt||{}).entries||[]).forEach(e=>{if(e.propId==='P-891'&&String(e.unit).trim()==='RTGF01'&&e.grp==='k48oja65'&&e.chq==='000087'){e.chq='000085';n++}});S.settings.rtgChq85=1;if(n){try{actLog('Rent Collection RTGF01 24/11/2026 45,937.50: cheque number 000087 changed to 000085 (as bank statement)','P-891')}catch(_){}}save()})();
 (function subUnlockMA(){S.settings=S.settings||{};if(S.settings.subUnlockMA)return;const L=S.settings.subLock=S.settings.subLock||{};Object.keys(L).forEach(k=>{if(/^(mawia|abdullah)@/i.test(k))delete L[k]});S.settings.subUnlockMA=1;save()})();
+(function supRoyalGas(){S.settings=S.settings||{};if(S.settings.supRoyalGas)return;S.contracts=S.contracts||[];
+ if(!S.contracts.some(k=>k.propId==='P-891'&&/royal/i.test(k.supplier||''))){const id=uid(),ex=(S.expenses||[]).find(e=>e.id==='8hwewk8o'||(e.propId==='P-891'&&/royal gas/i.test(e.xlDesc||'')&&+e.amount===2327.5));
+  if(ex)ex.supId=id;
+  S.contracts.push({id,propId:'P-891',notice:30,autoRenew:false,contact:'Engr. Samer Kabour (O&M Manager)',status:'Active',files:[],
+   payments:[{id:uid(),due:'2026-11-01',amount:2327.5,status:'Paid',paidAmt:2327.5,paidDate:'2026-11-25',method:'Bank Transfer',ref:'530P16E12ED83244',expId:ex?ex.id:''},
+             {id:uid(),due:'2027-05-01',amount:2327.5,status:'Unpaid'}],
+   supplier:'Royal Development for Gas Works & Cont. L.L.C - O.P.C',service:'Central Gas System O&M AMC',contractNo:'Contract dated 06/10/2026',start:'2026-11-01',end:'2027-10-31',value:4655,vat:false,freq:'h',
+   email:'s.kabour@royalgas.ae',phone:'050 443 1792 / 02 632 3236',
+   note:'Operation & Maintenance of Central Natural Gas System, Building of Abdulla Saif Al Nuaimi, RBW2 C-3, Raha Beach. AED 4,655/year (VAT borne by contractor - Note 5). 50% semi-annual via CDC, within 7 days of invoice. 2 preventive visits/year, 24/7 emergency, consumables included; spare parts extra (Appendix II) with approval. Termination: 30 days notice. LPO dated 12/11/2026. 1st payment 2,327.50 paid 25/11/2026 ADIB transfer ref 530P16E12ED83244.'});
+  try{actLog('Supplier contract added: Royal Gas (Central Gas O&M AMC) 01/11/2026-31/10/2027, AED 4,655; 1st payment 2,327.50 paid 25/11/2026','P-891')}catch(_){}}
+ S.settings.supRoyalGas=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
