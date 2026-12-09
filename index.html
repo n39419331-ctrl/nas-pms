@@ -5600,6 +5600,15 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
   S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'',note:'Office receipt (from Rent Collection)',invId:'',invItems:[],no,propId:'P-146',date:dt,payer:String(e0.tenant||u.tenant||'').trim(),unit:uN,unitType:u.type||'',
    lines:L.map(e=>({desc:String(e.desc||'').replace(/^Prop-\s*/i,'').trim()+(e.cdrChq?' (cash against cheque '+e.cdrChq+')':''),mode:'Cash',chq:'-',bank:'',pdate:e.rcptDate||e.date,amount:+e.credit,toRC:true,stDone:1})),void:false,created:Date.now(),fromRC:1,office:1});n++});
  S.settings.rcpt146Office=1;if(n){try{actLog(n+' office receipts added to Receipts (146-10000100 to 120)','P-146')}catch(_){}}save()})();
+(function upd84dec(){S.settings=S.settings||{};if(S.settings.upd84dec)return;const E=(S.stmt=S.stmt||{}).entries=(S.stmt.entries||[]);let n=0;
+ const U=(S.units||{})['P-84']||[],u4=U.find(x=>String(x.unit).trim()==='4');
+ if(u4&&u4.end==='2026-11-09'){u4.start='2026-11-10';u4.end='2027-11-09';u4.tawthiq=70000;u4.deposit=5000;u4.status='Occupied';delete u4.autoVac;u4.tenant=u4.tenant||'Kashif Majeed Sheikh';n++}
+ [['2026-11-09','Aadil Aziz Fatmi','2,3','Transfer','Prop- Apartment Rent/Last part of first payment after renewal',9170,481.42],
+  ['2026-11-14','Kashif Majeed Sheikh','4','Cash','Prop- Apartment Rent/ first payment after renewal',23334,1225.04]].forEach(([dt,t,un,m,ds,a,f])=>{
+  if(E.some(e=>e.propId==='P-84'&&e.kind!=='fee'&&String(e.unit).trim()===un&&Math.abs(+e.credit-a)<1&&String(e.date).slice(0,7)===dt.slice(0,7)))return;const g=uid();
+  E.push({propId:'P-84',grp:g,date:dt,tenant:t,unit:un,method:m,chq:'',receiptNo:'',id:uid(),kind:'rent',desc:ds,debit:0,credit:a,src:'rc84'});
+  E.push({propId:'P-84',grp:g,date:dt,tenant:t,unit:un,method:m,chq:'',receiptNo:'',id:uid(),kind:'fee',desc:'Prop- Property Management Fee Transit',debit:f,credit:0,src:'rc84'});n++});
+ S.settings.upd84dec=1;if(n){try{actLog('Villa 84 updated from SharePoint: unit 4 renewal 10/11/2026-09/11/2027; Rent Collection 09/11 (9,170) and 14/11 (23,334)','P-84')}catch(_){}}save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
