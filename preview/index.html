@@ -4315,7 +4315,7 @@ function cdrRows(pid,ym){if(String(ym).includes('~')){const [f,t]=String(ym).spl
  {const U=units(pid);out.forEach(r=>{if(r.ref!=='(No Receipt)')return;const u=U.find(x=>String(x.unit).trim()===String(r.unit).trim())||{},t=+u.tawthiq||0;if(t>0&&Math.abs(r.amount-t*0.025)<1)r.ref='2.5% Rent Increase (No Receipt)'})}
  (((((S.settings||{}).cdrAdd||{})[pid]||{})[ym])||[]).forEach(a=>out.push({...a,key:'add:'+a.from+':'+a.okey,added:a.from}));
  const ED=((S.settings||{}).cdrEdit||{})[pid]||{};out.forEach(r=>{const o=ED[r.key];if(o){Object.assign(r,o);r.edited=1}});
- const DL=((S.settings||{}).cdrDel||{})[pid]||{};return out.filter(r=>!DL[r.key])}
+ const DL=((S.settings||{}).cdrDel||{})[pid]||{};return out.filter(r=>{const x=DL[r.key];return !x||(x.ym&&x.ym!==String(ym).slice(0,7))})} /* a line removed from one month's report shows again if its date moves to another month */
 const cdrLastDay=ym=>{if(String(ym).includes('~'))return String(ym).split('~')[1];const [y,m]=ym.split('-').map(Number);return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10)};
 const cdrDateTxt=iso=>{const d=new Date(iso+'T00:00:00');return d.getDate()+' '+['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][d.getMonth()]+' '+d.getFullYear()};
 let repYM='';let repRange='';
