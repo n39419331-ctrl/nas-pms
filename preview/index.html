@@ -5600,7 +5600,7 @@ function rcptFromRef(){S.receipts=S.receipts||[];const E=((S.stmt||{}).entries)|
   L.sort((a,b)=>String(a.date).localeCompare(String(b.date)));const e0=L[0],dt=e0.rcptDate||e0.date,uN=String(e0.unit).trim(),u=(units(pid)||[]).find(x=>String(x.unit).trim()===uN)||{};
   const md=m=>/transfer/i.test(m||'')?'Bank Transfer':/cheque/i.test(m||'')?'Cheque':'Cash';
   S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'',note:'Receipt made from Rent Collection',invId:'',invItems:[],no,propId:pid,date:dt,payer:String(e0.tenant||u.tenant||'').trim(),unit:uN,unitType:u.type||'',
-   lines:L.map(e=>({desc:String(e.desc||'').replace(/^Prop-\s*/i,'').trim()+(e.cdrChq?' (cash against cheque '+e.cdrChq+')':''),mode:md(e.method),chq:e.chq&&/cheque/i.test(e.method||'')?String(e.chq):'-',bank:'',pdate:e.rcptDate||e.date,amount:+e.credit,toRC:true,stDone:1})),void:false,created:Date.now(),fromRC:1,office:1});
+   lines:L.map(e=>({desc:String(e.desc||'').replace(/^Prop-\s*/i,'').trim()+(e.cdrChq?' (cash against cheque '+e.cdrChq+')':''),mode:md(e.method),chq:e.chq&&/cheque/i.test(e.method||'')?String(e.chq):'-',bank:'',pdate:e.rcptDate||e.date,amount:+(e.rcptAmt||e.credit),toRC:true,stDone:1})),void:false,created:Date.now(),fromRC:1,office:1});
   const sn=+String(no).split('-').pop()||0;if(sn>=(+p.nextReceipt||0))p.nextReceipt=sn+1;n++;try{actLog('Receipt '+no+' made from Rent Collection (unit '+uN+')',pid)}catch(_){}});
  if(n)save();return n}
 try{rcptFromRef()}catch(e){console.error(e)}
@@ -5637,6 +5637,11 @@ function subLockCheck(){try{const who=String((typeof SPX!=='undefined'&&SPX.acct
 setInterval(subLockCheck,3000);setTimeout(subLockCheck,500);
 (function subLock1209(){S.settings=S.settings||{};if(S.settings.subLock1209)return;const L=S.settings.subLock=S.settings.subLock||{};const f='2026-12-09T13:00:00+04:00';
  L['Mawia@NASproperty.onmicrosoft.com']={from:f};L['Abdullah@NASproperty.onmicrosoft.com']={from:f};S.settings.subLock1209=1;save()})();
+(function fixRcptInc(){S.settings=S.settings||{};if(S.settings.fixRcptInc)return;const E=((S.stmt||{}).entries)||[];let n=0;
+ [['146-10000100','1206',17875,16250],['146-10000118','503',17875,16250],['146-10000044','OF3',31500,12600],['146-10000068','1601',17500,7500]].forEach(([no,u,full,ra])=>{
+  const e=E.find(x=>x.propId==='P-146'&&x.rcptRef===no&&String(x.unit).trim()===u&&+x.credit===full);if(e&&!e.rcptAmt)e.rcptAmt=ra;
+  const r=(S.receipts||[]).find(x=>x.propId==='P-146'&&x.no===no);const l=r&&r.lines.find(l=>+l.amount===full);if(l){l.amount=ra;n++}});
+ S.settings.fixRcptInc=1;if(n){try{actLog('Receipts 146-10000100, 118, 044, 068: amount set to the Tawtheeq payment; the extra stays No Receipt','P-146')}catch(_){}}save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
