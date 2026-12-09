@@ -5642,6 +5642,7 @@ setInterval(subLockCheck,3000);setTimeout(subLockCheck,500);
   const e=E.find(x=>x.propId==='P-146'&&x.rcptRef===no&&String(x.unit).trim()===u&&+x.credit===full);if(e&&!e.rcptAmt)e.rcptAmt=ra;
   const r=(S.receipts||[]).find(x=>x.propId==='P-146'&&x.no===no);const l=r&&r.lines.find(l=>+l.amount===full);if(l){l.amount=ra;n++}});
  S.settings.fixRcptInc=1;if(n){try{actLog('Receipts 146-10000100, 118, 044, 068: amount set to the Tawtheeq payment; the extra stays No Receipt','P-146')}catch(_){}}save()})();
+(function subLockAmal(){S.settings=S.settings||{};if(S.settings.subLockAmal)return;const L=S.settings.subLock=S.settings.subLock||{};L['Amal@NASproperty.onmicrosoft.com']={from:'2026-12-09T13:00:00+04:00'};S.settings.subLockAmal=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
