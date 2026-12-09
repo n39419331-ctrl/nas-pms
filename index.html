@@ -5593,6 +5593,13 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
  const nu=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^SHOP(\d+)$/,'$1SH');let n=0;
  M.forEach(([id,dt,u,a,no,rd,cq])=>{const e=E.find(x=>x.id===id)||E.find(x=>x.kind!=='fee'&&x.date===dt&&nu(x.unit)===nu(u)&&Math.abs((+x.credit||0)-a)<1);if(!e||e.receiptNo)return;e.rcptRef=no;e.rcptDate=rd;if(cq)e.cdrChq=cq;n++});
  S.settings.rc146off=1;if(n)save()})();
+(function rcpt146Office(){S.settings=S.settings||{};if(S.settings.rcpt146Office)return;const E=((S.stmt||{}).entries)||[];S.receipts=S.receipts||[];let n=0;
+ const NOS=['100','101','102','107','108','109','111','112','116','117','118','120'].map(x=>'146-10000'+x);
+ NOS.forEach(no=>{if(S.receipts.some(r=>r.propId==='P-146'&&r.no===no))return;const L=E.filter(e=>e.propId==='P-146'&&e.rcptRef===no&&+e.credit>0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));if(!L.length)return;
+  const e0=L[0],dt=e0.rcptDate||e0.date,uN=String(e0.unit).trim(),u=(units('P-146')||[]).find(x=>String(x.unit).trim()===uN)||{};
+  S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'',note:'Office receipt (from Rent Collection)',invId:'',invItems:[],no,propId:'P-146',date:dt,payer:String(e0.tenant||u.tenant||'').trim(),unit:uN,unitType:u.type||'',
+   lines:L.map(e=>({desc:String(e.desc||'').replace(/^Prop-\s*/i,'').trim()+(e.cdrChq?' (cash against cheque '+e.cdrChq+')':''),mode:'Cash',chq:'-',bank:'',pdate:e.rcptDate||e.date,amount:+e.credit,toRC:true,stDone:1})),void:false,created:Date.now(),fromRC:1,office:1});n++});
+ S.settings.rcpt146Office=1;if(n){try{actLog(n+' office receipts added to Receipts (146-10000100 to 120)','P-146')}catch(_){}}save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
