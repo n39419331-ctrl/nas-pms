@@ -5573,6 +5573,15 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
 (function rcptDedupe(){const R=S.receipts||[];const key=r=>[r.propId,String(r.payer||'').trim().toLowerCase(),r.date,(r.lines||[]).map(l=>String(l.desc||'').trim().toLowerCase()+'|'+(+l.amount||0)).sort().join('#')].join('~');const seen=new Map(),drop=new Set();
  R.filter(r=>!r.void).sort((a,b)=>(+a.created||0)-(+b.created||0)).forEach(r=>{const k=key(r);if(seen.has(k)){if(r.fromRC)drop.add(r)}else seen.set(k,r)});
  if(drop.size){S.receipts=R.filter(r=>!drop.has(r));save();try{actLog('Duplicate receipt(s) removed automatically: '+[...drop].map(r=>r.no).join(', '),S.cur)}catch(_){}}})();
+(function rcpt1504(){S.settings=S.settings||{};if(S.settings.rcpt1504)return;const p=(S.properties||[]).find(x=>x.id==='P-146');const E=((S.stmt||{}).entries)||[];
+ const e=E.find(x=>x.propId==='P-146'&&String(x.unit).trim()==='1504'&&x.date==='2026-11-09'&&x.kind==='rent'&&+x.credit===2000);
+ if(p&&e&&!e.receiptNo&&!(S.receipts||[]).some(r=>r.propId==='P-146'&&String(r.unit).trim()==='1504'&&r.date==='2026-11-09')){S.receipts=S.receipts||[];
+  const mx=Math.max(+p.nextReceipt||0,...S.receipts.filter(x=>x.propId==='P-146').map(x=>(+String(x.no).split('-').pop()||0)+1));p.nextReceipt=mx;const no=nextNo(p);
+  const u=(units('P-146')||[]).find(x=>String(x.unit).trim()==='1504')||{};
+  S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'Compensation paid to the owner for the tenant\'s early termination of the tenancy contract - to be deducted from the security deposit',note:'Separate receipt for the compensation line (Rent Collection 09/11/2026)',invId:'',invItems:[],no,propId:'P-146',date:'2026-11-09',payer:String(e.tenant||u.tenant||'Jayprakash Rambhajan Yadav').trim(),unit:'1504',unitType:u.type||'',
+   lines:[{desc:'Compensation for early termination of the tenancy contract (to be deducted from the security deposit)',mode:'Cash',chq:'-',bank:'',pdate:'2026-11-09',amount:2000,toRC:true,stDone:1}],void:false,created:Date.now(),fromRC:1});
+  E.forEach(f=>{if(f.grp&&f.grp===e.grp)f.receiptNo=no});p.nextReceipt=mx+1;try{actLog('Receipt '+no+' made for 1504 compensation AED 2,000 (09/11/2026)','P-146')}catch(_){}}
+ S.settings.rcpt1504=1;save()})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
