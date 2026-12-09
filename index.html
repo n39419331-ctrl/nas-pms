@@ -5614,6 +5614,29 @@ setInterval(()=>{try{if(rcptFromRef())render()}catch(e){}},120000);
   E.push({propId:'P-84',grp:g,date:dt,tenant:t,unit:un,method:m,chq:'',receiptNo:'',id:uid(),kind:'rent',desc:ds,debit:0,credit:a,src:'rc84'});
   E.push({propId:'P-84',grp:g,date:dt,tenant:t,unit:un,method:m,chq:'',receiptNo:'',id:uid(),kind:'fee',desc:'Prop- Property Management Fee Transit',debit:f,credit:0,src:'rc84'});n++});
  S.settings.upd84dec=1;if(n){try{actLog('Villa 84 updated from SharePoint: unit 4 renewal 10/11/2026-09/11/2027; Rent Collection 09/11 (9,170) and 14/11 (23,334)','P-84')}catch(_){}}save()})();
+/* Subscription lock (hidden, no menu). S.settings.subLock = {"user@domain":{from:"ISO time"} | {blocked:1}}. Mansoor is never locked. A locked computer stays locked even when signed out. */
+function subLockCheck(){try{const who=String((typeof SPX!=='undefined'&&SPX.acct&&SPX.acct.username)||'').toLowerCase();let ov=document.getElementById('subLockOv');
+ const L=((S.settings||{}).subLock)||{};let k=Object.keys(L).find(x=>x.toLowerCase()===who),c=k?L[k]:null;
+ const on=x=>!!(x&&(x.blocked||(x.from&&Date.now()>=Date.parse(x.from))));let lk=null;try{lk=localStorage.getItem('nasSubLock')}catch(_){}
+ let lock=false,nm='',when='';
+ if(who){if(!/^mansoor@/.test(who)&&on(c)){lock=true;try{localStorage.setItem('nasSubLock',k)}catch(_){}}else{try{localStorage.removeItem('nasSubLock')}catch(_){}}}
+ else if(lk){const k2=Object.keys(L).find(x=>x.toLowerCase()===String(lk).toLowerCase());if(k2&&on(L[k2])){lock=true;c=L[k2];k=k2}else{try{localStorage.removeItem('nasSubLock')}catch(_){}}}
+ if(!lock){if(ov)ov.remove();return}
+ nm=(String(k).split('@')[0]||'').replace(/^./,m=>m.toUpperCase());if(c&&c.from){const d=new Date(Date.parse(c.from));when=d.toLocaleDateString('en-GB',{timeZone:'Asia/Dubai'})}
+ if(ov&&ov.dataset.u===nm+'|'+(!!who))return;if(ov)ov.remove();
+ ov=document.createElement('div');ov.id='subLockOv';ov.dataset.u=nm+'|'+(!!who);ov.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0b0f17;display:flex;align-items:center;justify-content:center;padding:16px';
+ ov.innerHTML='<div style="background:#fff;border-radius:14px;padding:30px 34px;max-width:400px;width:100%;text-align:center;font-family:Inter,Segoe UI,system-ui,sans-serif;color:#1b2230">'+(typeof LOGO==='string'&&LOGO?'<img src="'+LOGO+'" style="height:58px;margin-bottom:10px" alt="NAS">':'')+
+  '<div style="width:52px;height:52px;border-radius:50%;background:#fdeaea;color:#C02626;display:flex;align-items:center;justify-content:center;margin:4px auto 12px;font-size:24px">&#128274;</div>'+
+  '<div style="font-size:12px;letter-spacing:.6px;color:#6b7280;margin-bottom:4px">NAS PROPERTY MANAGEMENT</div><div style="font-size:19px;font-weight:600;margin-bottom:8px">Your subscription has ended</div>'+
+  '<div style="font-size:14px;color:#4b5563;line-height:1.6;margin-bottom:4px"><span id="slN"></span>, your access to the app '+(when?'ended on '+when:'has been stopped')+'.</div>'+
+  '<div style="font-size:14px;color:#4b5563;line-height:1.6;margin-bottom:18px">Please contact NAS administration to renew.</div>'+
+  '<button id="slOut" style="width:100%;height:40px;border-radius:8px;border:1px solid #d0d5dd;background:#fff;font-size:14px;cursor:pointer">'+(who?'Sign out':'Sign in with another account')+'</button></div>';
+ document.body.appendChild(ov);ov.querySelector('#slN').textContent=nm;ov.querySelector('#slOut').onclick=()=>{try{who?spSignOut():spConnect()}catch(_){}};
+}catch(e){console.error(e)}}
+['keydown','keyup','keypress'].forEach(ev=>document.addEventListener(ev,e=>{if(document.getElementById('subLockOv')){e.stopPropagation();e.preventDefault()}},true));
+setInterval(subLockCheck,3000);setTimeout(subLockCheck,500);
+(function subLock1209(){S.settings=S.settings||{};if(S.settings.subLock1209)return;const L=S.settings.subLock=S.settings.subLock||{};const f='2026-12-09T13:00:00+04:00';
+ L['Mawia@NASproperty.onmicrosoft.com']={from:f};L['Abdullah@NASproperty.onmicrosoft.com']={from:f};S.settings.subLock1209=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
