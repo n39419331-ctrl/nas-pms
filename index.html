@@ -5546,6 +5546,33 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
 (function rc891_305(){S.settings=S.settings||{};if(S.settings.rc891_305)return;S.stmt=S.stmt||{entries:[]};const E=S.stmt.entries;
  if(!E.some(e=>e.propId==='P-891'&&String(e.unit)==='305'&&e.kind==='rent'&&Math.abs((+e.credit||0)-45000)<1)){postRent({propId:'P-891',date:'2026-12-08',tenant:'Haddaf Abdulla Saleh Mohammed Alameri',unit:'305',method:'Bank Transfer',chq:'',amount:45000,desc:'Rental Payment – 2nd Instalment',receiptNo:'',force:1});try{actLog('Rent Collection: unit 305 Rental Payment – 2nd Instalment AED 45,000 (Ministry of Defense bank transfer 08/12/2026)','P-891')}catch(_){}}
  S.settings.rc891_305=1;save()})();
+(function fixRcpt1209(){S.settings=S.settings||{};if(S.settings.fixRcpt1209)return;S.receipts=S.receipts||[];const E=((S.stmt||{}).entries)||[];const U=x=>String(x||'').trim().toUpperCase(),z=x=>String(x||'').trim().replace(/^0+/,'');let log=[];
+ const rmR=r=>{const c=+r.created||0;if(!r.fromRC)return false;if(r.propId==='P-346'&&c>=1796530900000&&c<1796530901000&&!/^shaheen/i.test(String(r.payer||'')))return true;if(r.propId==='P-146'&&c>=1796530902500&&c<1796530902800)return true;if(r.propId==='P-891'&&c>=1796530902300&&c<1796530902310)return true;return false};
+ const gone=S.receipts.filter(rmR);S.receipts=S.receipts.filter(r=>!rmR(r));if(gone.length)log.push(gone.length+' duplicate receipts removed (346, 146, 891)');
+ /* relink Rent Collection lines and cheques to the receipt that is kept */
+ const link=r=>{(r.lines||[]).forEach(l=>{const hit=E.filter(e=>e.propId===r.propId&&e.kind==='rent'&&U(e.unit)===U(r.unit)&&e.date===(l.pdate||r.date)&&(Math.abs((+e.credit||0)-(+l.amount||0))<0.01||Math.abs((+e.credit||0)-(+l.rcAmt||0))<0.01));const G=new Set(hit.map(e=>e.grp));E.forEach(e=>{if(e.propId===r.propId&&G.has(e.grp))e.receiptNo=r.no});
+   if(l.chq&&l.chq!=='-')(S.cheques||[]).forEach(c=>{if(c.propId===r.propId&&U(c.unit)===U(r.unit)&&z(c.chqNo)===z(l.chq)&&Math.abs((+c.amount||0)-(+l.amount||0))<0.01)c.receiptNo=r.no})})};
+ S.receipts.filter(r=>r.fromRC&&['P-346','P-146','P-891'].includes(r.propId)&&String(r.note||'').includes('Made from Rent Collection')).forEach(link);
+ /* receipt numbers used twice: give the later one a new number */
+ const renum=(pid,match)=>{const p=(S.properties||[]).find(x=>x.id===pid);const r=S.receipts.find(x=>x.propId===pid&&match(x));if(!p||!r)return;const old=r.no;const mx=Math.max(+p.nextReceipt||0,...S.receipts.filter(x=>x.propId===pid).map(x=>(+String(x.no).split('-').pop()||0)+1));p.nextReceipt=mx;const no=nextNo(p);r.no=no;p.nextReceipt=mx+1;
+   E.forEach(e=>{if(e.propId===pid&&e.receiptNo===old&&U(e.unit)===U(r.unit))e.receiptNo=no});(S.cheques||[]).forEach(c=>{if(c.propId===pid&&c.receiptNo===old&&U(c.unit)===U(r.unit))c.receiptNo=no});log.push('receipt '+old+' ('+r.payer+') renumbered '+no)};
+ renum('P-346',x=>x.no==='346-1000058'&&/^shaheen/i.test(String(x.payer||'')));
+ renum('P-146',x=>x.no==='146-10000124'&&String(x.unit).trim()==='304');
+ /* 346 unit 20: 2nd payment entered twice (29/11 cheque 000011 and 02/12) */
+ const d20=E.find(e=>e.propId==='P-346'&&String(e.unit)==='20'&&e.date==='2026-12-02'&&e.kind==='rent'&&+e.credit===6500);
+ if(d20){S.stmt.entries=E.filter(e=>!(e.propId==='P-346'&&e.grp===d20.grp));log.push('346 unit 20 duplicate 6,500 on 02/12 removed')}
+ S.cheques=(S.cheques||[]).filter(c=>!(c.propId==='P-346'&&String(c.unit)==='20'&&c.chqNo==='-'&&+c.amount===6500&&c.note==='From Rent Collection'));
+ const c11=(S.cheques||[]).find(c=>c.propId==='P-346'&&String(c.unit)==='20'&&z(c.chqNo)==='11'&&+c.amount===6500);const r20=S.receipts.find(r=>r.propId==='P-346'&&String(r.unit)==='20'&&r.date==='2026-11-29');
+ if(c11){c11.status='Cleared';c11.clearedDate=c11.clearedDate||'2026-11-29';if(r20)c11.receiptNo=r20.no}
+ /* 346 management fee corrections (5% + VAT) */
+ const fx=(unit,date,amt)=>{const r=S.stmt.entries.find(e=>e.propId==='P-346'&&String(e.unit)===unit&&e.date===date&&e.kind==='rent'&&+e.credit===amt);if(!r)return;const w=feeAmount(amt,'P-346');const f=S.stmt.entries.find(e=>e.grp===r.grp&&e.kind==='fee');
+   if(f){if(Math.abs(f.debit-w)>0.005){log.push('346 unit '+unit+' '+fd(date)+' fee '+fa2(f.debit)+' → '+fa2(w));f.debit=w}}else{S.stmt.entries.push({propId:'P-346',grp:r.grp,date:r.date,tenant:r.tenant,unit:r.unit,method:r.method,chq:r.chq||'',receiptNo:r.receiptNo||'',id:uid(),kind:'fee',desc:feeDesc('P-346'),debit:w,credit:0});log.push('346 unit '+unit+' '+fd(date)+' fee '+fa2(w)+' added')}};
+ fx('8','2026-06-11',6850);fx('4','2026-07-13',6500);fx('4','2026-10-13',500);
+ S.settings.fixRcpt1209=1;save();if(log.length)try{actLog('Fix: '+log.join('; '),'P-346')}catch(_){}})();
+/* every time the app opens: a receipt made from Rent Collection that is an exact copy of an earlier one is removed */
+(function rcptDedupe(){const R=S.receipts||[];const key=r=>[r.propId,String(r.payer||'').trim().toLowerCase(),r.date,(r.lines||[]).map(l=>String(l.desc||'').trim().toLowerCase()+'|'+(+l.amount||0)).sort().join('#')].join('~');const seen=new Map(),drop=new Set();
+ R.filter(r=>!r.void).sort((a,b)=>(+a.created||0)-(+b.created||0)).forEach(r=>{const k=key(r);if(seen.has(k)){if(r.fromRC)drop.add(r)}else seen.set(k,r)});
+ if(drop.size){S.receipts=R.filter(r=>!drop.has(r));save();try{actLog('Duplicate receipt(s) removed automatically: '+[...drop].map(r=>r.no).join(', '),S.cur)}catch(_){}}})();
 (function rc146oct(){S.settings=S.settings||{};if(S.settings.rc146oct)return;const E=((S.stmt||{}).entries||[]).filter(e=>e.propId==='P-146'&&String(e.date||'').startsWith('2026-10')&&+e.credit>0&&/cash/i.test(e.method||''));let n=0;
  const M=[['OF3',/first/i,'146-10000044',12600],['OF3',/insurance|deposit/i,'146-10000044'],['1703',null,'146-10000045'],['1104',null,'146-10000048'],['1206',null,'146-10000100'],['604',null,'146-10000101'],['703',null,'146-10000102',0,'000007']];
  M.forEach(([u,rx,no,ra,cq])=>{const e=E.find(x=>String(x.unit).trim()===u&&(!rx||rx.test(x.desc||'')));if(!e)return;e.rcptRef=no;if(ra)e.rcptAmt=ra;if(cq)e.cdrChq=cq;n++});
