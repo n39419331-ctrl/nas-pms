@@ -5593,13 +5593,18 @@ setTimeout(()=>{try{askX1()}catch(e){console.error(e)}},14000);
  const nu=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^SHOP(\d+)$/,'$1SH');let n=0;
  M.forEach(([id,dt,u,a,no,rd,cq])=>{const e=E.find(x=>x.id===id)||E.find(x=>x.kind!=='fee'&&x.date===dt&&nu(x.unit)===nu(u)&&Math.abs((+x.credit||0)-a)<1);if(!e||e.receiptNo)return;e.rcptRef=no;e.rcptDate=rd;if(cq)e.cdrChq=cq;n++});
  S.settings.rc146off=1;if(n)save()})();
-(function rcpt146Office(){S.settings=S.settings||{};if(S.settings.rcpt146Office)return;const E=((S.stmt||{}).entries)||[];S.receipts=S.receipts||[];let n=0;
- const NOS=['100','101','102','107','108','109','111','112','116','117','118','120'].map(x=>'146-10000'+x);
- NOS.forEach(no=>{if(S.receipts.some(r=>r.propId==='P-146'&&r.no===no))return;const L=E.filter(e=>e.propId==='P-146'&&e.rcptRef===no&&+e.credit>0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));if(!L.length)return;
-  const e0=L[0],dt=e0.rcptDate||e0.date,uN=String(e0.unit).trim(),u=(units('P-146')||[]).find(x=>String(x.unit).trim()===uN)||{};
-  S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'',note:'Office receipt (from Rent Collection)',invId:'',invItems:[],no,propId:'P-146',date:dt,payer:String(e0.tenant||u.tenant||'').trim(),unit:uN,unitType:u.type||'',
-   lines:L.map(e=>({desc:String(e.desc||'').replace(/^Prop-\s*/i,'').trim()+(e.cdrChq?' (cash against cheque '+e.cdrChq+')':''),mode:'Cash',chq:'-',bank:'',pdate:e.rcptDate||e.date,amount:+e.credit,toRC:true,stDone:1})),void:false,created:Date.now(),fromRC:1,office:1});n++});
- S.settings.rcpt146Office=1;if(n){try{actLog(n+' office receipts added to Receipts (146-10000100 to 120)','P-146')}catch(_){}}save()})();
+/* Rule: every receipt number written on a Rent Collection line must exist in Receipts - create any that are missing (all buildings) */
+function rcptFromRef(){S.receipts=S.receipts||[];const E=((S.stmt||{}).entries)||[],G={};let n=0;
+ E.forEach(e=>{if(e.close||e.kind==='fee'||!(+e.credit>0))return;const no=String(e.rcptRef||e.receiptNo||'').trim();if(!no||!/^[A-Za-z0-9]+-\d+$/.test(no))return;(G[e.propId+'|'+no]=G[e.propId+'|'+no]||[]).push(e)});
+ Object.entries(G).forEach(([k,L])=>{const [pid,no]=k.split('|');if(S.receipts.some(r=>r.no===no))return;const p=(S.properties||[]).find(x=>x.id===pid);if(!p)return;
+  L.sort((a,b)=>String(a.date).localeCompare(String(b.date)));const e0=L[0],dt=e0.rcptDate||e0.date,uN=String(e0.unit).trim(),u=(units(pid)||[]).find(x=>String(x.unit).trim()===uN)||{};
+  const md=m=>/transfer/i.test(m||'')?'Bank Transfer':/cheque/i.test(m||'')?'Cheque':'Cash';
+  S.receipts.push({id:uid(),cStart:u.start||'',cEnd:u.end||'',cAmt:u.tawthiq||'',chqFiles:[],stamp:S.settings.stamp!==false,details:'',note:'Receipt made from Rent Collection',invId:'',invItems:[],no,propId:pid,date:dt,payer:String(e0.tenant||u.tenant||'').trim(),unit:uN,unitType:u.type||'',
+   lines:L.map(e=>({desc:String(e.desc||'').replace(/^Prop-\s*/i,'').trim()+(e.cdrChq?' (cash against cheque '+e.cdrChq+')':''),mode:md(e.method),chq:e.chq&&/cheque/i.test(e.method||'')?String(e.chq):'-',bank:'',pdate:e.rcptDate||e.date,amount:+e.credit,toRC:true,stDone:1})),void:false,created:Date.now(),fromRC:1,office:1});
+  const sn=+String(no).split('-').pop()||0;if(sn>=(+p.nextReceipt||0))p.nextReceipt=sn+1;n++;try{actLog('Receipt '+no+' made from Rent Collection (unit '+uN+')',pid)}catch(_){}});
+ if(n)save();return n}
+try{rcptFromRef()}catch(e){console.error(e)}
+setInterval(()=>{try{if(rcptFromRef())render()}catch(e){}},120000);
 (function upd84dec(){S.settings=S.settings||{};if(S.settings.upd84dec)return;const E=(S.stmt=S.stmt||{}).entries=(S.stmt.entries||[]);let n=0;
  const U=(S.units||{})['P-84']||[],u4=U.find(x=>String(x.unit).trim()==='4');
  if(u4&&u4.end==='2026-11-09'){u4.start='2026-11-10';u4.end='2027-11-09';u4.tawthiq=70000;u4.deposit=5000;u4.status='Occupied';delete u4.autoVac;u4.tenant=u4.tenant||'Kashif Majeed Sheikh';n++}
