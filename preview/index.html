@@ -4669,7 +4669,7 @@ function lookNow(){const s=S.settings||{};if(s.look&&LOOKS.some(l=>l[0]===s.look
 function applyLook(){const H=document.documentElement,l=lookNow();H.dataset.theme=l==='dark'?'modern':l;if(l==='dark')H.dataset.mode='dark';else delete H.dataset.mode}
 function lookSet(v){S.settings.look=v;S.settings.theme=v==='future'?'future':'modern';S.settings.dark=v==='dark';applyLook();save();if(tab==='set')render()}
 function vSet(){setTimeout(stInfo,100);
-  $('#main').innerHTML=topbar('Settings')+lookCard()+spCard()+xlCard()+clCard()+waCard()+`
+  $('#main').innerHTML=topbar('Settings')+presCard()+lookCard()+spCard()+xlCard()+clCard()+waCard()+`
   <div class="card"><b>Receipt footer</b><div style="margin-top:8px"><label>“Printing by” text on receipts</label><input id="pb" value="${esc(S.settings.printBy)}"></div></div>
   <div class="card"><b>Management fee (Rent Collection)</b><div class="grid g3" style="margin-top:10px"><div><label>Management fee %</label><input id="fp" type="number" step="0.01" value="${esc(S.settings.feePct)}"></div><div><label>VAT %</label><input id="vp" type="number" step="0.01" value="${esc(S.settings.vatPct)}"></div>
    <div><label>VAT treatment</label><select id="vm"><option value="none" ${S.settings.vatMode==='none'?'selected':''}>No VAT on this fee</option><option value="incl" ${S.settings.vatMode==='incl'?'selected':''}>Fee already includes VAT</option><option value="excl" ${S.settings.vatMode==='excl'?'selected':''}>VAT added on top of fee</option></select></div></div>
@@ -5694,6 +5694,22 @@ function byI(o){if(!o)return '';const n=byName(o.by),at=o.at?new Date(+o.at||Dat
   const r=b.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;let x=r.left-w-8;if(x<4)x=r.right+8;let y=r.top+r.height/2-h/2;y=Math.max(4,Math.min(y,innerHeight-h-4));tip.style.left=x+'px';tip.style.top=y+'px'},true);
  addEventListener('scroll',()=>{const t=document.getElementById('byTip');if(t)t.remove();document.querySelectorAll('.byi.on').forEach(x=>x.classList.remove('on'))},true)})();
 try{byInit();save()}catch(e){console.error(e)}
+/* Who's online (Settings, visible only to Mansoor): each signed-in app writes a tiny presence file every minute */
+function presUser(){return String((typeof SPX!=='undefined'&&SPX.acct&&SPX.acct.username)||'').toLowerCase()}
+function presIsBoss(){return /^mansoor@/.test(presUser())}
+async function presBeat(){try{const u=presUser();if(!u||!SPX.drive||document.hidden)return;const f=u.replace(/[^a-z0-9@._-]/g,'_')+'.json';
+ await gf('/drives/'+SPX.drive+'/root:/'+spEnc(CL.dir()+'/presence/'+f)+':/content',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({u,t:Date.now()})})}catch(e){}}
+setInterval(presBeat,60000);setTimeout(presBeat,8000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)presBeat()});
+async function presLoad(){const el=document.getElementById('presBox');if(!el)return;try{
+ const r=await gf('/drives/'+SPX.drive+'/root:/'+spEnc(CL.dir()+'/presence')+':/children?$select=name,lastModifiedDateTime&$top=200');
+ const L=((r&&r.value)||[]).filter(x=>/\.json$/i.test(x.name)).map(x=>({u:x.name.replace(/\.json$/i,''),t:Date.parse(x.lastModifiedDateTime)})).sort((a,b)=>b.t-a.t);
+ const SL=((S.settings||{}).subLock)||{},now=Date.now();
+ el.innerHTML=L.length?L.map(x=>{const n=byName(x.u),k=Object.keys(SL).find(y=>y.toLowerCase()===x.u),bl=k&&(SL[k].blocked||(SL[k].from&&now>=Date.parse(SL[k].from))),on=now-x.t<150000;
+  const d=new Date(x.t),when=(d.toDateString()===new Date().toDateString()?'today':d.toLocaleDateString('en-GB'))+', '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase();
+  return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#eef0f4)"><span style="width:10px;height:10px;border-radius:50%;background:${on?'#22a35a':'#c3c9d3'}"></span><b style="min-width:110px">${esc(n)}</b><span class="hint">${on?'Online now':'Last seen '+esc(when)}</span>${bl?'<span class="tag red" style="margin-left:auto">Blocked</span>':''}</div>`}).join(''):'<span class="hint">No one has opened the new version yet.</span>';
+}catch(e){el.innerHTML='<span class="hint">Could not load (sign in to SharePoint).</span>'}}
+function presCard(){if(!presIsBoss())return '';setTimeout(presLoad,50);return `<div class="card"><div style="display:flex;align-items:center;justify-content:space-between"><b>Who's online</b><button class="btn sm" onclick="presLoad()">Refresh</button></div><div class="hint" style="margin-top:2px">Only you can see this. Updates every minute.</div><div id="presBox" style="margin-top:8px"><span class="hint">Loading…</span></div></div>`}
+setInterval(()=>{if(tab==='set'&&document.getElementById('presBox'))presLoad()},30000);
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
