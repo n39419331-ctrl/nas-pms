@@ -5765,6 +5765,10 @@ function carCard(){const p=prop(),d=new Date();if(!carY)carY=d.getFullYear();if(
   try{actLog('Removed duplicate Hassantuk entry (supplier contract + expense)','P-891')}catch(_){}}
  else{const E=(S.expenses||[]).filter(e=>e.propId==='P-891'&&e.invNo==='INV-332007-V1B8T8');if(E.length>1){const keep=E[0];S.expenses=S.expenses.filter(e=>!(E.includes(e)&&e!==keep))}}
  S.settings.hasDup1212=1;save()})();
+(function t205dec(){S.settings=S.settings||{};if(S.settings.t205dec)return;let n=0;
+ ((S.stmt||{}).entries||[]).forEach(e=>{if(e.propId==='P-891'&&e.grp==='9jujyh95'&&e.date==='2026-12-18'){e.date='2026-12-11';e.method='Bank Transfer';e.chq='';n++}});
+ const c=(S.cheques||[]).find(c=>c.id==='mkihihne'&&c.status==='Received');if(c){c.status='Cleared';c.clearedDate='2026-12-11';c.notice='Paid by bank transfer 11/12/2026 (DIB, ref INSTQ2mxiir7tr00) - Asteco cheque, return original to tenant';n++}
+ S.settings.t205dec=1;if(n){try{actLog('Unit 205 Paola: 27,500 paid by bank transfer 11/12/2026 instead of cheque 000044; Rent Collection moved to 11/12','P-891')}catch(_){}}save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
