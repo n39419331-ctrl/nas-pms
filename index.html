@@ -5758,6 +5758,13 @@ function carCard(){const p=prop(),d=new Date();if(!carY)carY=d.getFullYear();if(
  <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:8px"><div><label>Period</label><select style="width:auto" onchange="carH=+this.value;render()"><option value="1" ${carH===1?'selected':''}>January – June</option><option value="2" ${carH===2?'selected':''}>July – December</option></select></div>
  <div><label>Year</label><input type="number" style="width:90px" value="${carY}" onchange="carY=+this.value||carY;render()"></div><button class="btn pri" onclick="carExport()">Download Excel</button></div>
  <div class="grid g4" style="margin-top:10px"><div><label>General income</label><b>${f(R.ti)}</b></div><div><label>Total expenses</label><b>${f(R.te)}</b></div><div><label>${esc(carFeeLbl(p).replace('COMMISSION','Commission'))}</label><b>${f(R.fee)}</b></div><div><label>Net profit</label><b>${f(R.net)}</b></div></div>${carPrev(p,R,carY)}</div>`}
+(function hasDup(){S.settings=S.settings||{};if(S.settings.hasDup1212)return;
+ const K=(S.contracts||[]).filter(k=>k.propId==='P-891'&&/hassantuk/i.test(k.supplier||''));
+ if(K.length>1){const keep=K.find(k=>k.id==='79ehlo4u')||K[0];const drop=K.filter(k=>k!==keep).map(k=>k.id);S.contracts=S.contracts.filter(k=>!drop.includes(k.id));
+  const keepExp=(keep.payments||[]).map(p=>p.expId);S.expenses=(S.expenses||[]).filter(e=>!(e.propId==='P-891'&&e.invNo==='INV-332007-V1B8T8'&&!keepExp.includes(e.id)&&(drop.includes(e.supId)||true)));
+  try{actLog('Removed duplicate Hassantuk entry (supplier contract + expense)','P-891')}catch(_){}}
+ else{const E=(S.expenses||[]).filter(e=>e.propId==='P-891'&&e.invNo==='INV-332007-V1B8T8');if(E.length>1){const keep=E[0];S.expenses=S.expenses.filter(e=>!(E.includes(e)&&e!==keep))}}
+ S.settings.hasDup1212=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
