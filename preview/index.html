@@ -3211,8 +3211,9 @@ const EXP_CATS=['Maintenance – General','Flat Maintenance','AC / HVAC','Plumbi
 const isMaint=c=>/maint|hvac|plumb|electric(?!ity)|paint|civil|pest|clean|lift|fire|tank/i.test(c||'');
 let ef='',et='',ec='',eq='';
 const expTotal=e=>r2((+e.amount||0)+(+e.vat||0));
-function expSync(e){S.stmt.entries=S.stmt.entries.filter(x=>x.expId!==e.id);
- if(e.deductRC&&expTotal(e)>0)S.stmt.entries.push({id:uid(),propId:e.propId,grp:uid(),expId:e.id,kind:'exp',date:e.date,desc:(e.category||'Expense')+(e.desc?' – '+e.desc:''),tenant:e.vendor||'',unit:e.unit||'',method:e.method||'',chq:e.chq||'',debit:expTotal(e),credit:0,receiptNo:''})}
+function expElec(e){return /electric/i.test(e.category||'')||/taqa|electric/i.test((e.desc||'')+' '+(e.vendor||'')+' '+(e.xlDesc||''))}
+function expSync(e){S.stmt.entries=S.stmt.entries.filter(x=>x.expId!==e.id);const el5=e.propId==='P-5257'&&expElec(e);
+ if(e.deductRC&&expTotal(e)>0)S.stmt.entries.push({id:uid(),propId:e.propId,grp:uid(),expId:e.id,kind:'exp',date:e.date,desc:el5?'Prop- Electricity Bill – TAQA':(e.category||'Expense')+(e.desc?' – '+e.desc:''),tenant:el5?(e.vendor||'TAQA'):(e.vendor||''),unit:e.unit||'',method:e.method||'',chq:e.chq||'',debit:expTotal(e),credit:0,receiptNo:''})}
 function expList(){const q=eq.toLowerCase();return S.expenses.filter(e=>e.propId===S.cur&&(!ef||e.date>=ef)&&(!et||e.date<=et)&&(!ec||(ec==='__m'?isMaint(e.category):ec==='__o'?!isMaint(e.category):e.category===ec))&&(!q||[e.unit,e.desc,e.vendor,e.invNo,e.category].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
 /* ---------- Maintenance receipts (same layout as the NAS maintenance receipt Word file) ---------- */
 const mrN=v=>{v=Math.round((+v||0)*100)/100;return Number.isInteger(v)?String(v):v.toFixed(2)};
@@ -3618,12 +3619,14 @@ function expForm(e0){const U=units(),n=e0?{...e0,files:[...(e0.files||[])]}:{id:
   <label style="display:flex;gap:6px;align-items:center;margin-top:12px;text-transform:none;letter-spacing:0;font-size:13px"><input type="checkbox" id="erc" ${n.deductRC?'checked':''} style="width:auto"> Deduct from the landlord in Rent Collection (adds a debit line)</label>
   <div style="margin-top:10px"><label>Attachments (invoice, quotation, photos)</label><input type="file" id="efl" multiple accept=".pdf,.doc,.docx,image/*"><div id="efll" class="hint"></div></div>`,ov=>{
   ov.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;n[k]=el.type==='number'?(el.value===''?'':+el.value):el.value.trim()});n.deductRC=$('#erc',ov).checked;
+  if(!e0&&n.propId==='P-5257'&&expElec(n))n.deductRC=true;
   if(!n.desc&&n.xlDesc)n.desc=n.xlDesc;
   if(!n.desc){toast('Enter the description');return false}
   if(!n.date||!(+n.amount>0)){toast('Enter the date and amount');return false}
   nf.filter(f=>n.files.some(x=>x.id===f.id)).forEach(f=>IDB.put(f).catch(()=>toast('Could not store '+f.name)));
   if(e0)Object.assign(e0,n);else S.expenses.push(n);expSync(e0||n);save();render();toast('Saved')});
  const tot=()=>{$('#etot',o).value=fa2((+$('[data-k=amount]',o).value||0)+(+$('[data-k=vat]',o).value||0))};tot();o.addEventListener('input',tot);
+ if(!e0&&S.cur==='P-5257'){const ck=()=>{const c=$('[data-k=category]',o),d=$('[data-k=desc]',o),v=$('[data-k=vendor]',o);if(expElec({category:c&&c.value,desc:d&&d.value,vendor:v&&v.value}))$('#erc',o).checked=true};o.addEventListener('change',ck);o.addEventListener('input',ck)}
  {const xd=$('[data-k=xlDesc]',o),xn=$('[data-k=xlNotes]',o);let md=!!(e0&&e0.xlDesc),mn=!!(e0&&e0.xlNotes);xd.oninput=()=>md=true;xn.oninput=()=>mn=true;
   const fill=()=>{const t={...n};o.querySelectorAll('[data-k]').forEach(el=>{if(el!==xd&&el!==xn)t[el.dataset.k]=el.value.trim()});if(!md)xd.value=xlMtDesc(t);if(!mn)xn.value=xlMtNotes(t)};fill();o.addEventListener('input',fill);o.addEventListener('change',fill)}
  $('#ev5',o).onclick=ev=>{ev.preventDefault();$('[data-k=vat]',o).value=r2((+$('[data-k=amount]',o).value||0)*.05);tot()};
