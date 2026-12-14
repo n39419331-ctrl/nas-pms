@@ -1429,9 +1429,9 @@ function nextNo(p){return p.short+'-'+nextSerial(p)}
 function nextRef(p){let n=+p.nextOwnRef||1;const f=k=>'REF-'+p.short+'-'+String(k).padStart(4,'0');while((S.ownerVouchers||[]).some(v=>v.propId===p.id&&v.ref===f(n)))n++;p.nextOwnRef=n+1;return f(n)}
 function curNo(p,d){return p.short+'-'+((d&&d.serial)||nextSerial(p))}
 function vRcpt(){
-  $('#main').innerHTML=topbar('Receipt Vouchers',`<button class="btn ${rview==='new'?'pri':''}" id="rN">New receipt</button><button class="btn ${rview==='reg'?'pri':''}" id="rR">Register</button>`);
-  bindTop();$('#rN').onclick=()=>{rview='new';if(!(draft&&draft.editId))draft=null;render()};$('#rR').onclick=()=>{rview='reg';render()};
-  rview==='new'?rNew():rReg();
+  $('#main').innerHTML=topbar('Receipt Vouchers',`<button class="btn ${rview==='new'?'pri':''}" id="rN">New receipt</button><button class="btn ${rview==='reg'?'pri':''}" id="rR">Register</button><button class="btn ${rview==='pv'?'pri':''}" id="rPV">Payment vouchers</button>`);
+  bindTop();$('#rN').onclick=()=>{rview='new';if(!(draft&&draft.editId))draft=null;render()};$('#rR').onclick=()=>{rview='reg';render()};$('#rPV').onclick=()=>{rview='pv';render()};
+  rview==='pv'?pvReg():rview==='new'?rNew():rReg();
 }
 /* ---------- receipt assistant: paste the tenant message, it fills the payment lines ---------- */
 /* cheque reader: OCR the attached cheque scans (photo or PDF, several cheques per page is fine) */
@@ -5846,6 +5846,52 @@ function snagView(){const pid=S.cur;if(!SNAG_UNITS[pid]&&!(S.snag&&S.snag[pid]))
 (function snag501(){S.settings=S.settings||{};if(S.settings.snag501)return;const g=snagGet('P-891'),r=g.rows.find(x=>x.unit==='501');
  if(r){r.mob='0543585356';r.avail='Initially Wed 16/12/2026 after 2 PM – to confirm with his wife; follow up on WhatsApp';if(!r.date&&['Not asked','Asked'].includes(r.st))r.st='Replied'}
  try{actLog('Snag access: unit 501 initially Wed 16/12 after 2 PM, to be confirmed (WhatsApp 0543585356)','P-891')}catch(_){}S.settings.snag501=1;save()})();
+/* ================= Payment vouchers: money NAS pays out (commission, refunds…) — same layout as the receipt voucher, signed copy attached, posted to Maintenance & Expenses ================= */
+const pvTot=v=>(v.lines||[]).reduce((a,l)=>a+(+l.amount||0),0);
+function pvNextNo(pid){const b=bldNo(pid),re=new RegExp('^PV-'+b+'-(\\d+)$');let m=0;(S.pvouchers||[]).forEach(v=>{const x=String(v.no||'').match(re);if(x)m=Math.max(m,+x[1])});return 'PV-'+b+'-'+String(m+1).padStart(3,'0')}
+function pvHTML(v){const r={id:v.id,no:v.no,propId:v.propId,date:v.date,payer:v.payee,unit:v.units||'-',unitType:'-',lines:(v.lines||[]).map(l=>({desc:l.desc,mode:l.mode||'Cash',chq:l.chq||'-',bank:'',pdate:l.pdate||v.date,amount:+l.amount||0})),stamp:!!v.stamp,by:v.by,details:'',note:''};
+ let h=receiptHTML(r);h=h.replace('RECEIPT VOUCHER','PAYMENT VOUCHER').replace('Payer Name','Received By').replace('Receipt no','Voucher no').replace('Unit #','Apartments').replace('Receipt Date','Date').replace('Unit Type: -','Paid By: '+esc(v.paidBy==='Landlord account'?'Landlord account':'NAS Properties')+' ('+esc([...new Set((v.lines||[]).map(l=>l.mode||'Cash'))].join(', '))+')');
+ return h+`<div style="display:flex;justify-content:space-between;padding:0 18mm;position:absolute;top:212mm;left:0;right:0;font:bold 9pt Arial"><div style="width:65mm;border-top:1px solid #000;text-align:center;padding-top:2mm">Received by: ${esc(v.payee)}<br>Signature</div><div style="width:65mm;border-top:1px solid #000;text-align:center;padding-top:2mm">For NAS Properties<br>Signature &amp; Stamp</div></div>`}
+function pvSyncExp(v){S.expenses=S.expenses||[];let e=S.expenses.find(x=>x.pvId===v.id);if(!e){e={id:'e_'+v.id,pvId:v.id,vat:'',chq:'',status:'Paid',deductRC:false};S.expenses.push(e)}
+ const d=(v.lines||[]).map(l=>l.desc).filter(Boolean);Object.assign(e,{propId:v.propId,date:v.date,unit:v.units||'',category:v.cat||'Commission / Brokerage',desc:'Prop- '+(d.length===1?d[0]:(v.cat||'Commission / Brokerage'))+' – '+v.payee+' ('+v.no+')',xlDesc:'Prop- '+(v.cat||'Commission / Brokerage'),vendor:v.payee,invNo:v.no,amount:pvTot(v),method:[...new Set((v.lines||[]).map(l=>l.mode||'Cash'))].join(', '),paidBy:v.paidBy||'NAS (company expense)',files:(v.files||[]).slice()});return e}
+function pvReg(){const pid=S.cur,L=(S.pvouchers||[]).filter(v=>v.propId===pid).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.no).localeCompare(String(a.no)));
+ $('#main').insertAdjacentHTML('beforeend',`<div class="bar"><button class="btn pri" id="pvN">+ New payment voucher</button><span class="hint">${L.length} vouchers · total ${fa(L.reduce((a,v)=>a+pvTot(v),0))} · each voucher is also posted to Maintenance &amp; Expenses</span></div>
+ <div class="tw"><table class="t"><tr><th>Voucher no</th><th>Date</th><th>Paid to</th><th>Apartments</th><th>Description</th><th>Mode</th><th class="r">Amount</th><th>Signed copy</th><th></th></tr>${L.map(v=>`<tr><td>${esc(v.no)} ${byI(v)}</td><td>${fd(v.date)}</td><td>${esc(v.payee)}</td><td>${esc(v.units||'')}</td><td>${esc((v.lines||[]).map(l=>l.desc).join(', '))}</td><td>${esc([...new Set((v.lines||[]).map(l=>l.mode||'Cash'))].join(', '))}</td><td class="r">${fa(pvTot(v))}</td>
+  <td>${(v.files||[]).length?(v.files||[]).map(f=>`<button class="btn sm" data-pvo="${f.id}" title="${esc(f.name)}">Open</button>`).join(' '):'<span class="tag amb">Not attached</span>'}</td><td style="white-space:nowrap"><button class="btn sm" data-pvp="${v.id}">PDF</button> <button class="btn sm" data-pve="${v.id}">Edit</button></td></tr>`).join('')||'<tr><td colspan="9" class="hint">No payment vouchers yet</td></tr>'}</table></div>`);
+ $('#pvN').onclick=()=>pvForm();
+ $('#main').querySelectorAll('[data-pvo]').forEach(b=>b.onclick=()=>openFile(b.dataset.pvo));
+ $('#main').querySelectorAll('[data-pvp]').forEach(b=>b.onclick=()=>{const v=S.pvouchers.find(x=>x.id===b.dataset.pvp);if(v)printHTML(pvHTML(v),'A4')});
+ $('#main').querySelectorAll('[data-pve]').forEach(b=>b.onclick=()=>pvForm(b.dataset.pve))}
+function pvForm(id){const pid=S.cur,old=id&&(S.pvouchers||[]).find(v=>v.id===id),v=old?JSON.parse(JSON.stringify(old)):{id:uid(),propId:pid,no:pvNextNo(pid),date:todayISO(),payee:'',units:'',cat:'Commission / Brokerage',paidBy:'NAS (company expense)',stamp:false,lines:[{desc:'',mode:'Cash',chq:'',pdate:todayISO(),amount:''}],files:[]};
+ const lineRow=(l,i)=>`<tr data-i="${i}"><td><input data-k="desc" value="${esc(l.desc)}" placeholder="e.g. Rental Commission 2.5% – Apartment 203" style="min-width:260px"></td><td><select data-k="mode">${['Cash','Bank Transfer','Cheque'].map(m=>`<option ${m===(l.mode||'Cash')?'selected':''}>${m}</option>`).join('')}</select></td><td><input data-k="chq" value="${esc(l.chq||'')}" style="width:90px"></td><td><input type="date" data-k="pdate" value="${esc(l.pdate||v.date)}"></td><td><input type="number" step="0.01" data-k="amount" value="${esc(l.amount)}" style="width:110px"></td><td><button class="btn sm danger" data-del>×</button></td></tr>`;
+ const o=modal(`<h3>${old?'Edit':'New'} payment voucher — Building ${esc(bldNo(pid))}</h3>
+  <div class="grid g3"><div><label>Voucher no</label><input id="pvNo" value="${esc(v.no)}"></div><div><label>Date</label><input type="date" id="pvD" value="${esc(v.date)}"></div><div><label>Paid to (received by)</label><input id="pvP" value="${esc(v.payee)}" placeholder="e.g. Mr. Irfan Manzoor"></div>
+  <div><label>Apartments</label><input id="pvU" value="${esc(v.units)}" placeholder="e.g. 203, 503, 206"></div><div><label>Expense category</label><select id="pvC">${EXP_CATS.map(c=>`<option ${c===v.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div><label>Paid by</label><select id="pvB">${['NAS (company expense)','Landlord account'].map(c=>`<option ${c===v.paidBy?'selected':''}>${c}</option>`).join('')}</select></div></div>
+  <div class="tw" style="margin-top:10px"><table class="t" id="pvL"><tr><th>Description</th><th>Mode</th><th>Cheque no</th><th>Payment date</th><th>Amount</th><th></th></tr>${v.lines.map(lineRow).join('')}</table></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0"><button class="btn sm" id="pvAdd">+ Add line</button><b id="pvT"></b></div>
+  <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="pvS" ${v.stamp?'checked':''} style="width:auto"> Stamp &amp; signature on the PDF</label>
+  <div><label>Signed copy (receiver's signature) — PDF or photo</label><input type="file" id="pvF" multiple accept="image/*,.pdf"><div id="pvFl" class="hint" style="margin-top:4px"></div></div>`,ov=>{
+  rd();v.no=$('#pvNo',ov).value.trim();v.date=$('#pvD',ov).value;v.payee=$('#pvP',ov).value.trim();v.units=$('#pvU',ov).value.trim();v.cat=$('#pvC',ov).value;v.paidBy=$('#pvB',ov).value;v.stamp=$('#pvS',ov).checked;
+  v.lines=v.lines.filter(l=>l.desc||+l.amount);if(!v.no||!v.payee||!v.lines.length||!pvTot(v)){toast('Enter voucher no, paid to and at least one line with an amount');return false}
+  if((S.pvouchers||[]).some(x=>x.id!==v.id&&x.propId===v.propId&&String(x.no).trim().toLowerCase()===v.no.toLowerCase())){toast('Voucher no '+v.no+' already exists');return false}
+  S.pvouchers=S.pvouchers||[];const i=S.pvouchers.findIndex(x=>x.id===v.id);if(i>=0)S.pvouchers[i]=Object.assign(S.pvouchers[i],v);else{try{v.by=actWho();v.at=Date.now()}catch(_){}S.pvouchers.push(v)}
+  pvSyncExp(i>=0?S.pvouchers[i]:v);try{actLog((old?'Payment voucher updated: ':'Payment voucher added: ')+v.no+' – '+v.payee+' AED '+fa(pvTot(v)),pid)}catch(_){}save();render();toast(v.no+' saved · posted to Maintenance & Expenses')},old?'Update':'Save');
+ {const m=o.querySelector('.modal');if(m){m.style.maxWidth='980px';m.style.width='94vw'}}
+ const rd=()=>{o.querySelectorAll('#pvL tr[data-i]').forEach(tr=>{const l=v.lines[+tr.dataset.i];tr.querySelectorAll('[data-k]').forEach(el=>l[el.dataset.k]=el.value)})};
+ const tot=()=>{rd();$('#pvT',o).textContent='Total: AED '+fa(pvTot(v))};
+ const fl=()=>{$('#pvFl',o).innerHTML=(v.files||[]).map((f,k)=>`📎 ${esc(f.name)} <a href="#" data-fx="${k}">remove</a>`).join(' &nbsp; ')||'No signed copy attached yet'};
+ const redraw=()=>{$('#pvL',o).innerHTML='<tr><th>Description</th><th>Mode</th><th>Cheque no</th><th>Payment date</th><th>Amount</th><th></th></tr>'+v.lines.map(lineRow).join('');tot()};
+ $('#pvL',o).addEventListener('input',tot);$('#pvL',o).addEventListener('click',e=>{if(e.target.closest('[data-del]')){rd();v.lines.splice(+e.target.closest('tr').dataset.i,1);redraw()}});
+ $('#pvAdd',o).onclick=()=>{rd();v.lines.push({desc:'',mode:'Cash',chq:'',pdate:$('#pvD',o).value,amount:''});redraw()};
+ $('#pvFl',o).addEventListener('click',e=>{const a=e.target.closest('[data-fx]');if(!a)return;e.preventDefault();v.files.splice(+a.dataset.fx,1);fl()});
+ $('#pvF',o).onchange=async e=>{for(const f of [...e.target.files]){const data=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(f)});const fid=uid();await IDB.put({id:fid,docFile:true,name:f.name,type:f.type,data});(v.files=v.files||[]).push({id:fid,name:f.name,type:f.type})}e.target.value='';fl()};
+ tot();fl()}
+/* first voucher: rental commission paid to Mr. Irfan Manzoor (P-891) */
+(function pvIrfan(){S.settings=S.settings||{};if(S.settings.pvIrfan)return;S.pvouchers=S.pvouchers||[];
+ if(!S.pvouchers.some(v=>v.id==='pv891irfan1')){const L=(u,a)=>({desc:'Rental Commission 2.5% – Apartment '+u,mode:'Cash',chq:'',pdate:'2026-12-14',amount:a});
+  const v={id:'pv891irfan1',propId:'P-891',no:'PV-891-001',date:'2026-12-14',payee:'Mr. Irfan Manzoor',units:'203, 503, 206',cat:'Commission / Brokerage',paidBy:'NAS (company expense)',stamp:false,lines:[L('203',2750),L('503',2750),L('206',2000)],files:[],by:'Mansoor@NASproperty.onmicrosoft.com',at:Date.now()};
+  S.pvouchers.push(v);pvSyncExp(v);try{actLog('Payment voucher added: PV-891-001 – Mr. Irfan Manzoor AED 7,500 (rental commission, cash)','P-891')}catch(_){}}
+ S.settings.pvIrfan=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
