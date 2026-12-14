@@ -5909,6 +5909,11 @@ function pvForm(id){const pid=S.cur,old=id&&(S.pvouchers||[]).find(v=>v.id===id)
   '704':['Replied 14/12: team agreed a date before but did not come; can come on 16/12/2026 – asks to confirm']};
  Object.entries(U).forEach(([u,[t,w]])=>{const r=g.rows.find(x=>x.unit===u);if(!r)return;r.avail=r.avail&&!r.avail.includes(t)?r.avail+' | '+t:t;if(w)r.watch=true;if(!['Confirmed','Done'].includes(r.st))r.st='Replied'});
  try{actLog('Snag access: WhatsApp replies recorded for units '+Object.keys(U).join(', '),'P-891')}catch(_){}S.settings.snagWA1412=1;save()})();
+(function u102ret(){S.settings=S.settings||{};if(S.settings.u102ret)return;const fid='t891u102tr1412',fn='Unit 102 - Bank transfer 41371 - 14.12.2026.pdf';
+ const c=(S.cheques||[]).find(x=>x.propId==='P-891'&&String(x.chqNo)==='500016'&&String(x.unit)==='102');
+ if(c){c.status='Returned';const n='Paid by bank transfer 14/12/2026 (ref 530P715E454D5B8E) – original cheque returned to tenant';if(!String(c.note||'').includes('530P715E454D5B8E'))c.note=c.note?c.note+' | '+n:n;c.files=c.files||[];if(!c.files.includes(fid))c.files.push(fid)}
+ const r=(S.receipts||[]).find(x=>x.propId==='P-891'&&x.no==='891-100058');if(r){r.chqFiles=r.chqFiles||[];if(!r.chqFiles.some(f=>f.id===fid))r.chqFiles.push({id:fid,name:fn,type:'application/pdf'})}
+ try{actLog('Unit 102: cheque 500016 marked Returned (paid by bank transfer 14/12/2026, ref 530P715E454D5B8E); transfer receipt attached','P-891')}catch(_){}S.settings.u102ret=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
