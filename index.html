@@ -5791,6 +5791,12 @@ function carCard(){const p=prop(),d=new Date();if(!carY)carY=d.getFullYear();if(
   E.push({propId:'P-891',grp:'m502g1211',date:'2026-12-11',tenant:'Khalifa Saeed Mohamed Saeed Almazrouei',unit:'502',method:'Bank Transfer',chq:'',receiptNo:'',id:'m502f1211',kind:'fee',desc:'Management fee 2% + VAT 5%',debit:2310,credit:0});
   try{actLog('Unit 502: 110,000 bank transfer from Ministry of Defense on 11/12/2026 added (full annual rent now paid)','P-891')}catch(_){}}
  S.settings.r502dec=1;save()})();
+(function taqa891dec(){S.settings=S.settings||{};if(S.settings.taqa891dec)return;S.expenses=S.expenses||[];
+ [{id:'e891tq1412a',fid:'t891tq1412a',fn:'إيصال_101202634814772035.pdf',amt:6012.89,acc:'1166436252',ref:'263481026796401'},{id:'e891tq1412b',fid:'t891tq1412b',fn:'إيصال_101202634885114689.pdf',amt:17476.16,acc:'9225663959',ref:'263481030798991'}].forEach(x=>{
+  if(S.expenses.some(e=>e.id===x.id||(e.propId==='P-891'&&(e.invNo===x.ref||(e.date==='2026-12-14'&&Math.abs((+e.amount||0)-x.amt)<0.01)))))return;
+  S.expenses.push({id:x.id,propId:'P-891',date:'2026-12-14',unit:'',category:'Utilities (Electricity & Water)',desc:'Prop- Electricity and Water Bill – TAQA (Account '+x.acc+')',xlDesc:'Prop- Electricity and Water Bill – TAQA',xlNotes:'TAMM ref '+x.ref,vendor:'Taqa Distribution',invNo:x.ref,amount:x.amt,vat:'',method:'Card',chq:'',paidBy:'NAS (company expense)',status:'Paid',deductRC:false,files:[{id:x.fid,name:x.fn,type:'application/pdf'}],by:'Mansoor@NASproperty.onmicrosoft.com',at:Date.now()});
+  try{actLog('Expense added: TAQA electricity & water AED '+x.amt.toLocaleString('en',{minimumFractionDigits:2})+' (account '+x.acc+', paid 14/12/2026)','P-891')}catch(_){}});
+ S.settings.taqa891dec=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
