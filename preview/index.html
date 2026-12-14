@@ -5896,6 +5896,19 @@ function pvForm(id){const pid=S.cur,old=id&&(S.pvouchers||[]).find(v=>v.id===id)
   const v={id:'pv891irfan1',propId:'P-891',no:'PV-891-001',date:'2026-12-14',payee:'Mr. Irfan Manzoor',units:'203, 503, 206',cat:'Commission / Brokerage',paidBy:'NAS (company expense)',stamp:false,lines:[L('203',2750),L('503',2750),L('206',2000)],files:[],by:'Mansoor@NASproperty.onmicrosoft.com',at:Date.now()};
   S.pvouchers.push(v);pvSyncExp(v);try{actLog('Payment voucher added: PV-891-001 – Mr. Irfan Manzoor AED 7,500 (rental commission, cash)','P-891')}catch(_){}}
  S.settings.pvIrfan=1;save()})();
+(function snagWA1412(){S.settings=S.settings||{};if(S.settings.snagWA1412)return;const g=snagGet('P-891');
+ const U={'104':['Replied 14/12: "Welcome, we are available" – no day/time given yet'],
+  '102':['Replied 14/12 (complaint): Sariah team does not keep appointments, rang the bell at 3 PM without notice; had agreed Mon 14/12 at 9 AM. Asks NAS to complain to the company and always agree the time with her first'],
+  '301':['Replied 14/12: today 14/12 at 5:30 PM if available'],
+  '302':['Replied 14/12: 15 or 16 Dec – you can come'],
+  '307':['Replied 14/12: tomorrow 15/12 at 5 PM or 4 PM'],
+  '402':['Replied 14/12: available every day after 3 PM – inform him before'],
+  '405':['Replied 14/12: was booked last Sunday but the team did not show up; available Sunday 20/12 at 11 AM'],
+  '407':['Replied 14/12: Wednesday 16/12 at 5 PM'],
+  '701':['Replied 14/12: watchman may open the apartment – tell her the date and the time in/out',1],
+  '704':['Replied 14/12: team agreed a date before but did not come; can come on 16/12/2026 – asks to confirm']};
+ Object.entries(U).forEach(([u,[t,w]])=>{const r=g.rows.find(x=>x.unit===u);if(!r)return;r.avail=r.avail&&!r.avail.includes(t)?r.avail+' | '+t:t;if(w)r.watch=true;if(!['Confirmed','Done'].includes(r.st))r.st='Replied'});
+ try{actLog('Snag access: WhatsApp replies recorded for units '+Object.keys(U).join(', '),'P-891')}catch(_){}S.settings.snagWA1412=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
