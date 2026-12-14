@@ -1136,7 +1136,7 @@ pico.instantiate_detection_memory = function(size) {
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
  try{var r=indexedDB.open('nas_pms_state',1);r.onupgradeneeded=function(){r.result.createObjectStore('s')};r.onerror=go;
   r.onsuccess=function(){try{var q=r.result.transaction('s','readonly').objectStore('s').get(KEY);q.onsuccess=function(){var v=q.result,ls=null,lt=0;try{ls=localStorage.getItem(KEY);lt=+localStorage.getItem(KEY+'_ts')||0}catch(_){}
-    if(v&&v.json&&(!ls||v.ts>lt)){window.__BOOT_S=v.json;window.__BOOT_TS=v.ts||0}else window.__BOOT_TS=lt||0;r.result.close();go()};q.onerror=go}catch(e){go()}}}catch(e){go()}
+    if(v&&v.json&&(!ls||v.ts>lt)){window.__BOOT_S=v.json;window.__BOOT_TS=ls?(v.ts||0):Math.max(v.ts||0,lt)}else window.__BOOT_TS=lt||0;r.result.close();go()};q.onerror=go}catch(e){go()}}}catch(e){go()}
  setTimeout(function(){if(!done)document.body.insertAdjacentHTML('beforeend','<div id="bootWait" style="position:fixed;inset:auto 0 0 0;padding:10px;text-align:center;background:#fffbe6;font:14px sans-serif">Loading your data…</div>')},4000)})();</script><script type="text/plain" id="appMain">
 /* Claude link: send file downloads through the viewer's save prompt (GitHub/normal browsers download as usual) */
 (function dlBridge(){let DL=null;try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
