@@ -5924,6 +5924,9 @@ function pvForm(id){const pid=S.cur,old=id&&(S.pvouchers||[]).find(v=>v.id===id)
 (function u502dates(){S.settings=S.settings||{};if(S.settings.u502dates)return;const u=((S.units||{})['P-891']||[]).find(x=>String(x.unit)==='502');
  if(u&&!u.start&&!u.end){u.start='2026-11-10';u.end='2027-11-09';try{actLog('Unit 502: contract dates set 10/11/2026 – 09/11/2027 (from property list 04.11.2026)','P-891')}catch(_){}}
  S.settings.u502dates=1;save()})();
+(function u502dates2(){S.settings=S.settings||{};if(S.settings.u502dates2)return;const u=((S.units||{})['P-891']||[]).find(x=>String(x.unit)==='502');
+ if(u){u.start='2025-11-10';u.end='2026-11-09';try{actLog('Unit 502: contract dates changed to 10/11/2025 – 09/11/2026 (previous contract)','P-891')}catch(_){}}
+ S.settings.u502dates2=1;save()})();
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
