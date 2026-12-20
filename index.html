@@ -3021,11 +3021,12 @@ function vStmt(){
   $('#stt').innerHTML='<tr><th>Date</th><th>Description</th><th>Tenant</th><th>Unit #</th><th>Payment method</th><th>Chq number</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th><th></th></tr>'+
    `<tr><td></td><td><b>OPENING BALANCE</b></td><td></td><td></td><td></td><td></td><td class="r">0.00</td><td class="r">0.00</td><td class="r">${fa2(open)}</td><td></td></tr>`+
    E.map(e=>{const chg=(+e.debit||0)>0||e.close;bal=stmtStep(bal,e);if(!hit(e))return '';shown++;db+=+e.debit||0;if(!e.close)cr+=+e.credit||0;
-    return `<tr${e.close?' style="font-weight:700"':''}><td>${fd(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.tenant)}</td><td>${esc(e.unit)}</td><td>${esc(e.method)}</td><td>${esc(e.chq)}</td><td class="r">${e.debit>0?fa2(e.debit):''}</td><td class="r">${e.credit>0?fa2(e.credit):''}</td><td class="r">${chg?fa2(bal):STARS}</td><td style="white-space:nowrap">${byI(e)}<button class="btn sm" data-e="${e.id}">Edit</button> <button class="btn sm danger" data-d="${e.id}">Delete</button></td></tr>`}).join('');
+    return `<tr${e.close?' style="font-weight:700"':''}><td>${fd(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.tenant)}</td><td>${esc(e.unit)}</td><td>${esc(e.method)}</td><td>${esc(e.chq)}</td><td class="r">${e.debit>0?fa2(e.debit):''}</td><td class="r">${e.credit>0?fa2(e.credit):''}</td><td class="r">${chg?fa2(bal):STARS}</td><td style="white-space:nowrap">${byI(e)}${(e.files||[]).length?`<button class="btn sm" data-sa="${e.id}" title="Attachments">📎 ${e.files.length}</button> `:''}<button class="btn sm" data-e="${e.id}">Edit</button> <button class="btn sm danger" data-d="${e.id}">Delete</button></td></tr>`}).join('');
   $('#sSum').innerHTML=`<div class="stat"><b>${fa2(cr)}</b><span>Total credit (collected)</span></div><div class="stat"><b>${fa2(db)}</b><span>Total debit (our charges)</span></div><div class="stat"><b>${fa2(bal)}</b><span>Closing balance</span></div><div class="stat"><b>${q?shown+' / '+E.length:E.length}</b><span>${q?'Entries matching search':'Entries'}</span></div>`};
  draw();
  $('#sqi').oninput=e=>{sq=e.target.value;draw()};$('#sfi').onchange=e=>{sf=e.target.value;draw()};$('#sti').onchange=e=>{st=e.target.value;draw()};
  $('#stt').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.sa){const en=S.stmt.entries.find(x=>x.id===b.dataset.sa),F=(en&&en.files)||[];if(F.length===1)openFile(F[0].id,false);else{const o=modal(`<h3>Attachments — ${esc(en.unit?'Unit '+en.unit+' · ':'')}${esc(en.desc||'')}</h3>${F.map(x=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1">📎 ${esc(x.name)}</span><button class="btn sm" data-so="${x.id}">Open</button></div>`).join('')}`,null);o.onclick=ev=>{const c=ev.target.closest('[data-so]');if(c)openFile(c.dataset.so,false)}}return}
   if(b.dataset.e)stmtForm(S.stmt.entries.find(x=>x.id===b.dataset.e));
   if(b.dataset.d){const en=S.stmt.entries.find(x=>x.id===b.dataset.d);const sib=en.kind==='rent'&&S.stmt.entries.some(x=>x.grp===en.grp&&x.id!==en.id);
    if(confirm('Delete this entry'+(sib?' and its management fee':'')+'?')){S.stmt.entries=S.stmt.entries.filter(x=>x.id===en.id?false:!(sib&&x.grp===en.grp));save();render()}}};
@@ -3039,6 +3040,7 @@ function vStmt(){
 const fa2=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 function stmtForm(en){
  const p=prop(),U=units(p.id),n=en?{...en}:{id:uid(),propId:p.id,kind:'rent',date:todayISO(),desc:ownMeta(p.id,'rc')?'':'Rent',tenant:'',unit:'',method:'Cash',chq:'',debit:'',credit:'',receiptNo:''};
+ n.files=[...((en&&en.files)||[])];
  const f=(k,l,ty='text',ex='')=>`<div><label>${l}</label><input data-k="${k}" type="${ty}" value="${esc(n[k])}" ${ex}></div>`;
  const o=modal(`<h3>${en?'Edit entry':'Add income'}</h3><div class="grid g3">${f('date','Date','date')}
   <div><label>Unit #</label><select data-k="unit"><option value=""></option>${U.map(u=>`<option value="${esc(u.unit)}" ${String(u.unit)===String(n.unit)?'selected':''}>${esc(u.unit)}${u.tenant?' · '+esc(u.tenant):''}</option>`).join('')}</select></div>
@@ -3047,7 +3049,8 @@ function stmtForm(en){
   <div><label>Payment method</label><select data-k="method">${MODES.map(m=>`<option ${m===n.method?'selected':''}>${m}</option>`).join('')}</select></div>${f('chq','Chq number')}<div></div>
   ${f('credit','Credit — amount received (AED)','number','step="0.01"')}${en?f('debit','Debit (AED)','number','step="0.01"'):''}</div>
   ${en?'':`<label style="margin-top:12px;text-transform:none;letter-spacing:0;font-size:13px"><input type="checkbox" id="sfee" checked style="width:auto;margin-right:6px">Also deduct <b>${esc(feeDesc())}</b></label>`}
-  ${en&&en.kind==='rent'?'<p class="hint">If you change the credit amount, its management fee line is recalculated.</p>':''}`,ov=>{
+  ${en&&en.kind==='rent'?'<p class="hint">If you change the credit amount, its management fee line is recalculated.</p>':''}
+  <div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><label style="margin:0 0 6px">Attachments (receipt, transfer slip, cheque…)</label><input type="file" multiple accept=".pdf,.doc,.docx,image/*" id="sfIn"><div id="sfL" style="margin-top:6px"></div></div>`,ov=>{
   ov.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;n[k]=el.type==='number'?(el.value===''?'':+el.value):el.value.trim()});
   if(!n.date){toast('Date is required');return false}
   if(!n.desc){toast('Pick or type the description');return false}
@@ -3057,9 +3060,12 @@ function stmtForm(en){
    if(en.kind==='rent'){S.stmt.entries.filter(x=>x.grp===en.grp&&x.kind==='fee').forEach(x=>{x.method=en.method;x.chq=en.chq});
     const r=en.receiptNo&&S.receipts.find(x=>x.no===en.receiptNo&&x.propId===en.propId);
     if(r){const l=r.lines.find(l=>l.desc===old.desc&&rcA(l)===+old.credit&&(l.mode===old.method||!old.method));if(l){l.mode=en.method;l.chq=en.method==='Cheque'?(en.chq||l.chq):'';if(en.method!=='Cheque')l.bank='';if(rcA(l)!==+l.amount)l.rcAmt=+en.credit;else l.amount=+en.credit;l.desc=en.desc;l.pdate=en.date}}}}
-  else{if(+n.credit>0&&$('#sfee',ov).checked)postRent({propId:p.id,date:n.date,tenant:n.tenant,unit:n.unit,method:n.method,chq:n.chq,amount:+n.credit,desc:n.desc});else S.stmt.entries.push({...n,debit:+n.debit||0,credit:+n.credit||0,kind:'other',grp:uid()})}
+  else{if(+n.credit>0&&$('#sfee',ov).checked){const n0=S.stmt.entries.length;postRent({propId:p.id,date:n.date,tenant:n.tenant,unit:n.unit,method:n.method,chq:n.chq,amount:+n.credit,desc:n.desc});const re=S.stmt.entries.slice(n0).find(x=>x.kind==='rent');if(re&&n.files.length)re.files=n.files}else S.stmt.entries.push({...n,debit:+n.debit||0,credit:+n.credit||0,kind:'other',grp:uid()})}
   save();render();toast('Saved')});
  const us=$('select[data-k=unit]',o);us.onchange=()=>{const u=U.find(x=>String(x.unit)===us.value);if(u&&u.tenant)$('[data-k=tenant]',o).value=u.tenant};
+ const fL=()=>{$('#sfL',o).innerHTML=n.files.map(x=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1">📎 ${esc(x.name)}</span><button type="button" class="btn sm" data-so="${x.id}">Open</button><button type="button" class="btn sm danger" data-sr="${x.id}">Remove</button></div>`).join('')||'<span class="hint">No attachments yet</span>'};fL();
+ $('#sfIn',o).onchange=async e=>{for(const x of [...e.target.files]){if(x.size>8*1048576){toast(x.name+' is larger than 8 MB — skipped');continue}const data=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(x)});const id=uid();try{await IDB.put({id,docFile:true,name:x.name,type:x.type,data});n.files.push({id,name:x.name,type:x.type})}catch(_){toast('Could not store '+x.name)}}e.target.value='';fL();toast('Attached — click Save to keep it')};
+ $('#sfL',o).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.so)openFile(b.dataset.so,false);else if(b.dataset.sr){n.files=n.files.filter(x=>x.id!==b.dataset.sr);fL()}};
 }
 
 /* ---------- Print / PDF pages (fixed-size pages, same for printing and PDF download) ---------- */
@@ -5990,8 +5996,22 @@ function pvForm(id){const pid=S.cur,old=id&&(S.pvouchers||[]).find(v=>v.id===id)
 (function tc891z(){S.settings=S.settings||{};if(S.settings.tc891z)return;const A=[['906udu3w','c891t203a','Tenancy contract 202602103050.pdf','202602103050',237993],['t3nti4xy','c891t507a','Tenancy contract 202602059559.pdf','202602059559',236004]];
  A.forEach(([tid,id,name,cn,size])=>{const t=(S.tenants||[]).find(x=>x.id===tid);if(!t)return;t.docs=t.docs||[];if(t.docs.some(d=>d.id===id||d.cn===cn))return;t.docs.push({id,name,type:'application/pdf',size,kind:'Tenancy contract',cn,added:Date.now()})});
  S.settings.tc891z=1;save()})();
+/* P-891 Flat 504: 3rd instalment (cheque 000040, 24,937.50) paid by bank transfer on 17/12/2026 instead of the cheque; extra parking 3,600 received the same day */
+function rc504x(){S.settings=S.settings||{};if(S.settings.rc504x)return;S.stmt=S.stmt||{};S.stmt.entries=S.stmt.entries||[];
+ const z=x=>String(x||'').trim().replace(/^0+/,''),pid=bldId('891'),D='2026-12-17',isU=e=>e.propId===pid&&String(e.unit).trim()==='504';
+ const c=(S.cheques||[]).find(x=>x.propId===pid&&String(x.unit).trim()==='504'&&z(x.chqNo)==='40'&&Math.abs(+x.amount-24937.5)<1);
+ if(c&&c.status!=='Returned'){const old=S.stmt.entries.filter(e=>isU(e)&&e.kind==='rent'&&(e.chqId===c.id||z(e.chq)==='40'));const G=new Set(old.map(e=>e.grp));
+  const ds=(old[0]&&old[0].desc)||'Rental Payment – 3rd Instalment',tn=(old[0]&&old[0].tenant)||c.payer,rn=(old[0]&&old[0].receiptNo)||c.receiptNo||'';
+  S.stmt.entries=S.stmt.entries.filter(e=>!(e.propId===pid&&G.has(e.grp)));
+  c.status='Returned';c.rcLater=0;c.rcPosted=1;c.notice='Received as bank transfer';c.setDate=D;c.setAmt=24937.5;c.setRef='';
+  const n0=S.stmt.entries.length;postRent({force:1,propId:pid,desc:ds,tenant:tn,date:D,unit:'504',method:'Bank Transfer',chq:'',amount:24937.5,receiptNo:rn});S.stmt.entries.slice(n0).forEach(e=>{e.src='chqset';e.setOf=c.id})}
+ const dd=x=>Math.abs((Date.parse(x)-Date.parse(D))/864e5);
+ if(!S.stmt.entries.some(e=>isU(e)&&e.kind==='rent'&&Math.abs((+e.credit||0)-3600)<1&&dd(e.date)<=40)){const t=(S.tenants||[]).find(x=>x.propId===pid&&String(x.unit).trim()==='504'&&!x.gone);
+  postRent({force:1,propId:pid,desc:'Additional Parking Fee',tenant:((S.stmt.entries.find(e=>isU(e)&&e.kind==='rent'&&e.tenant)||{}).tenant)||(t&&t.name)||(c&&c.payer)||'',date:D,unit:'504',method:'Bank Transfer',chq:'',amount:3600,receiptNo:''})}
+ S.settings.rc504x=1;try{actLog('Rent Collection: unit 504 — 3rd instalment received by bank transfer 17/12 (cheque 000040 returned), extra parking AED 3,600 added',pid)}catch(_){}save()}
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
+try{rc504x()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
 (function patchLandlord891(){const p=(S.properties||[]).find(x=>x.id==='P-891');if(p&&p.landlord==='MR. ABDULLA SAIF RASHED AL NUAIMIM'){p.landlord='MR. ABDULLA SAIF RASHED MOHAMMED ALNUAIMI';save()}})();
 (function patchTenant101(){})();
