@@ -1777,7 +1777,7 @@ function pdcGroups0(C){const pid=S.cur,U=units(pid),ord=new Map(U.map((u,i)=>[St
  const M=new Map();[...G.values()].sort((a,b)=>String(a.k.start).localeCompare(String(b.k.start))).forEach(g=>{const m=M.get(g.unit);if(m)m.L.push(...g.L);else M.set(g.unit,g)});
  return [...M.values()].sort((a,b)=>(ord.has(a.unit)?ord.get(a.unit):1e6)-(ord.has(b.unit)?ord.get(b.unit):1e6)||a.unit.localeCompare(b.unit)||String(a.k.start).localeCompare(String(b.k.start)))
   .map(g=>(g.L.sort((a,b)=>(a.chqDate||'').localeCompare(b.chqDate||'')),g))}
-const pdcBounce=c=>/Bounced|Returned/.test(c.status)?c.status:(c.bounced||'');
+const pdcBounce=c=>c.status==='Bounced'?c.status:c.status==='Returned'?'':(c.bounced||''); // Bounced Status column is only for bounced cheques; a returned cheque shows its reason in NOTICE
 // columns B..X of the template
 const PUS_COLS=['LL Name','Building #','Unit #','Rooms','Status','LeaseType','Sqm','Tenant/Beneficiary','Contract Amount','From','To','Amount(AED)','Payment method','Cheque No.','Cheque Date','Bank','Payment Status','Bounced Status','Bounced Paid Date','NOTICE','Tenant Contact','Security Deposit'];
 const PUS_GRP=new Set([0,1,2,3,4,5,6,7,8,9,10,20,21]),PUS_NUM=new Set([6,8,11,21]),PUS_DATE=new Set([9,10,14,18]);
@@ -6010,9 +6010,16 @@ function rc504x(){S.settings=S.settings||{};if(S.settings.rc504x)return;S.stmt=S
  if(!S.stmt.entries.some(e=>isU(e)&&e.kind==='rent'&&Math.abs((+e.credit||0)-3600)<1&&dd(e.date)<=40)){const t=(S.tenants||[]).find(x=>x.propId===pid&&String(x.unit).trim()==='504'&&!x.gone);
   postRent({force:1,propId:pid,desc:'Additional Parking Fee',tenant:((S.stmt.entries.find(e=>isU(e)&&e.kind==='rent'&&e.tenant)||{}).tenant)||(t&&t.name)||(c&&c.payer)||'',date:D,unit:'504',method:'Bank Transfer',chq:'',amount:3600,receiptNo:''})}
  S.settings.rc504x=1;try{actLog('Rent Collection: unit 504 — 3rd instalment received by bank transfer 17/12 (cheque 000040 returned), extra parking AED 3,600 added',pid)}catch(_){}save()}
+/* NOTICE for returned cheques: 302 cheque 0000032 was paid by bank transfer (receipt 891-100046, 25/11/2026); fix misspelt notices */
+function chqNote302(){S.settings=S.settings||{};if(S.settings.chqNote302)return;const pid=bldId('891'),z=x=>String(x||'').trim().replace(/^0+/,'');
+ const c=(S.cheques||[]).find(x=>x.propId===pid&&String(x.unit).trim()==='302'&&z(x.chqNo)==='32'&&x.status==='Returned');
+ if(c&&!String(c.notice||'').trim()){c.notice='Received as bank transfer';c.setDate=c.setDate||'2026-11-25';c.setAmt=c.setAmt||27500;c.setRef=c.setRef||'891-100046'}
+ (S.cheques||[]).forEach(x=>{if(/^\s*re[a-z]*ve?d\s+as\s+bank\s+transfer\s*$/i.test(x.notice||'')&&x.notice!=='Received as bank transfer')x.notice='Received as bank transfer'});
+ S.settings.chqNote302=1;save()}
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 try{rc504x()}catch(e){console.error(e)}
+try{chqNote302()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
 (function patchLandlord891(){const p=(S.properties||[]).find(x=>x.id==='P-891');if(p&&p.landlord==='MR. ABDULLA SAIF RASHED AL NUAIMIM'){p.landlord='MR. ABDULLA SAIF RASHED MOHAMMED ALNUAIMI';save()}})();
 (function patchTenant101(){})();
