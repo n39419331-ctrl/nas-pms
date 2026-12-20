@@ -1674,7 +1674,7 @@ function rNew(){
     if(!/^\d{1,9}$/.test(serial)||+serial<1){toast('Receipt number must be digits only');return null}
     if(S.receipts.some(x=>x.propId===p.id&&x.no===p.short+'-'+(+serial)&&x.id!==d.editId)){toast('Receipt '+p.short+'-'+(+serial)+' already exists — choose another number');return null}
     const old=d.editId&&S.receipts.find(x=>x.id===d.editId);
-    const r={id:old?old.id:uid(),cStart:d.cStart||'',cEnd:d.cEnd||'',cAmt:d.cAmt||'',chqFiles:d.chqFiles||[],stamp:d.stamp!==false,details:d.details,note:d.note,invId:d.invId||'',invItems:d.invItems||[],no:p.short+'-'+(+serial),propId:p.id,date:d.date,payer:d.payer.trim(),unit:d.unit.trim(),unitType:d.unitType.trim(),lines:d.lines.map(l=>{const o={...l,amount:+l.amount,chq:l.mode==='Cheque'?(l.chq.trim()||'-'):'-'};if(o.rcAmt===''||o.rcAmt==null||isNaN(+o.rcAmt)||+o.rcAmt===+o.amount)delete o.rcAmt;else o.rcAmt=+o.rcAmt;return o}),void:false,created:old?old.created:Date.now()};
+    const r={id:old?old.id:uid(),cStart:d.cStart||'',cEnd:d.cEnd||'',cAmt:d.cAmt||'',chqFiles:d.chqFiles||[],stamp:d.stamp!==false,details:d.details,note:d.note,invId:d.invId||'',invItems:d.invItems||[],no:p.short+'-'+(+serial),propId:p.id,date:d.date,payer:d.payer.trim(),unit:d.unit.trim(),unitType:d.unitType.trim(),lines:d.lines.map(l=>{const o={...l,amount:+l.amount,chq:l.mode==='Cheque'?(l.chq.trim()||'-'):'-'};if(o.rcAmt===''||o.rcAmt==null||isNaN(+o.rcAmt)||+o.rcAmt===+o.amount)delete o.rcAmt;else o.rcAmt=+o.rcAmt;return o}),void:false,created:old?old.created:Date.now(),...(old?{by:old.by,at:old.at,eds:[...(old.eds||[])]}:{})};if(old)byEdit(r);
     const ocNo=old?old.no:r.no;let oc=S.cheques.filter(c=>c.receiptNo===ocNo&&c.propId===p.id);S.cheques=S.cheques.filter(c=>!(c.receiptNo===ocNo&&c.propId===p.id));if(old){dropReceiptEntries(old);S.receipts=S.receipts.map(x=>x.id===old.id?r:x)}else S.receipts.push(r);
     const ocUsed=new Set();r.lines.forEach(l=>{if(l.mode!=='Cheque'){delete l.rcLater;return}const m=oc.find(c=>!ocUsed.has(c)&&c.chqNo===l.chq&&+c.amount===+l.amount);if(m)ocUsed.add(m);if(m&&!m.rcLater)delete l.rcLater;else l.rcLater=1});ocUsed.clear();
     p.nextReceipt=Math.max(p.nextReceipt,+serial+1);
@@ -2034,7 +2034,7 @@ function chqForm(c){
     if(n.payFor&&n.payFor!=='Other'&&(!c||(!c.rcLater&&!/Deposited|Cleared/.test(c.status||'')&&chqFor(c)!==n.payFor))){n.rcLater=1;n.rcPosted=0} // goes to Rent Collection when cleared
     if(n.payFor==='Other'&&c&&c.rcLater&&!c.rcPosted)n.rcLater=0;
     n.files=FL.slice();const newF=FL.some(id=>!(c&&(c.files||[]).includes(id)));
-    const wasC=c&&c.status==='Cleared';if(n.status==='Cleared'&&!n.clearedDate)n.clearedDate=todayISO();if(c)Object.assign(c,n);else S.cheques.push(n);if(!wasC&&n.status==='Cleared')try{chqAutoRC(c||n)}catch(err){console.error(err)}save();render();if(newF)try{if(spOn())setTimeout(()=>spSync(true,true,!!spSt().auto),400)}catch(_){}if(n.status==='Cleared'&&!wasC)setTimeout(()=>askSlip(c||n),50)});
+    const wasC=c&&c.status==='Cleared';if(n.status==='Cleared'&&!n.clearedDate)n.clearedDate=todayISO();if(c){Object.assign(c,n);byEdit(c)}else S.cheques.push(n);if(!wasC&&n.status==='Cleared')try{chqAutoRC(c||n)}catch(err){console.error(err)}save();render();if(newF)try{if(spOn())setTimeout(()=>spSync(true,true,!!spSt().auto),400)}catch(_){}if(n.status==='Cleared'&&!wasC)setTimeout(()=>askSlip(c||n),50)});
   const FL=[...(n.files||[])];
   const drawF=async()=>{const box=$('#cfFiles');if(!box)return;const R=[];for(const id of FL){let nm='file';try{const r=await IDB.get(id);if(r)nm=r.name||nm}catch(_){}R.push(`<div style="display:flex;gap:10px;align-items:center;margin:3px 0">📎 <a href="#" data-fo="${id}">${esc(nm)}</a> <a href="#" data-fx="${id}" style="color:var(--red)">remove</a></div>`)}
    (n.depFiles||[]).forEach(id=>R.push(`<div style="margin:3px 0">🧾 <a href="#" data-fo="${id}">Deposit slip</a></div>`));box.innerHTML=R.join('')||'<span class="hint">No attachment yet</span>'};drawF();
@@ -3055,7 +3055,7 @@ function stmtForm(en){
   if(!n.date){toast('Date is required');return false}
   if(!n.desc){toast('Pick or type the description');return false}
   if(!(+n.credit>0)&&!(+n.debit>0)){toast('Enter an amount');return false}
-  if(en){const old={credit:en.credit,method:en.method,chq:en.chq,desc:en.desc,date:en.date};Object.assign(en,n);if(en.kind==='rent'&&+n.credit!==+old.credit){const sib=S.stmt.entries.find(x=>x.grp===en.grp&&x.kind==='fee');if(sib){sib.debit=feeAmount(+n.credit,en.propId);sib.date=en.date}}
+  if(en){const old={credit:en.credit,method:en.method,chq:en.chq,desc:en.desc,date:en.date};Object.assign(en,n);byEdit(en);if(en.kind==='rent'&&+n.credit!==+old.credit){const sib=S.stmt.entries.find(x=>x.grp===en.grp&&x.kind==='fee');if(sib){sib.debit=feeAmount(+n.credit,en.propId);sib.date=en.date}}
    /* keep the receipt in step, so re-saving the receipt doesn't undo this change */
    if(en.kind==='rent'){S.stmt.entries.filter(x=>x.grp===en.grp&&x.kind==='fee').forEach(x=>{x.method=en.method;x.chq=en.chq});
     const r=en.receiptNo&&S.receipts.find(x=>x.no===en.receiptNo&&x.propId===en.propId);
@@ -3609,7 +3609,7 @@ function incForm(e0){const p=prop(),U=units(),own=String(p.landlord||'').trim(),
   if(!n.desc){toast('Enter the description');return false}
   if(!n.date||!(+n.credit>0)){toast('Enter the date and amount');return false}
   n.amount=0;n.vat=0;n.category='Income / Credit';n.status='Paid';if(!n.xlNotes)n.xlNotes=n.desc;
-  if(e0)Object.assign(e0,n);else S.expenses.push(n);save();render();toast('Saved')},'Save');
+  if(e0){Object.assign(e0,n);byEdit(e0)}else S.expenses.push(n);save();render();toast('Saved')},'Save');
  const fs=$('[data-k=from]',o),nm=$('[data-k=vendor]',o);fs.onchange=()=>{if(fs.value==='Owner')nm.value=own;else if(nm.value===own)nm.value=''};
  const xn=$('[data-k=xlNotes]',o),ds=$('[data-k=desc]',o);let mn=!!(e0&&e0.xlNotes&&e0.xlNotes!==e0.desc);xn.oninput=()=>mn=true;ds.oninput=()=>{if(!mn)xn.value=ds.value}}
 function expForm(e0){const U=units(),n=e0?{...e0,files:[...(e0.files||[])]}:{id:uid(),propId:S.cur,date:todayISO(),unit:'',category:EXP_CATS[0],desc:'',vendor:'',invNo:'',amount:'',vat:'',method:'Cash',chq:'',paidBy:'Landlord account',status:'Paid',deductRC:false,files:[]},nf=[];
@@ -3634,7 +3634,7 @@ function expForm(e0){const U=units(),n=e0?{...e0,files:[...(e0.files||[])]}:{id:
   if(!n.desc){toast('Enter the description');return false}
   if(!n.date||!(+n.amount>0)){toast('Enter the date and amount');return false}
   nf.filter(f=>n.files.some(x=>x.id===f.id)).forEach(f=>IDB.put(f).catch(()=>toast('Could not store '+f.name)));
-  if(e0)Object.assign(e0,n);else S.expenses.push(n);expSync(e0||n);save();render();toast('Saved')});
+  if(e0){Object.assign(e0,n);byEdit(e0)}else S.expenses.push(n);expSync(e0||n);save();render();toast('Saved')});
  const tot=()=>{$('#etot',o).value=fa2((+$('[data-k=amount]',o).value||0)+(+$('[data-k=vat]',o).value||0))};tot();o.addEventListener('input',tot);
  if(!e0&&S.cur==='P-5257'){const ck=()=>{const c=$('[data-k=category]',o),d=$('[data-k=desc]',o),v=$('[data-k=vendor]',o);if(expElec({category:c&&c.value,desc:d&&d.value,vendor:v&&v.value}))$('#erc',o).checked=true};o.addEventListener('change',ck);o.addEventListener('input',ck)}
  {const xd=$('[data-k=xlDesc]',o),xn=$('[data-k=xlNotes]',o);let md=!!(e0&&e0.xlDesc),mn=!!(e0&&e0.xlNotes);xd.oninput=()=>md=true;xn.oninput=()=>mn=true;
@@ -5705,14 +5705,15 @@ function byInit(){S.settings=S.settings||{};if(S.settings.byInit)return;const M=
  (S.activity||[]).forEach(a=>{const k=String(a.ak||'');if(!k.includes(':'))return;if(!(a.aa===1||/ added\b/i.test(a.x||'')))return;const id=k.split(':').slice(1).join(':');if(!M[id]||a.t<M[id].t)M[id]={who:a.who,t:a.t}});
  byLists().forEach(A=>A.forEach(o=>{if(!o||typeof o!=='object'||o.by!==undefined)return;const m=M[o.id];if(m){o.by=m.who;o.at=Date.parse(m.t)||''}else{o.by='';o.at=o.created||''}}));
  S.settings.byInit=1}
-function byI(o){if(!o)return '';const n=byName(o.by),at=o.at?new Date(+o.at||Date.parse(o.at)):null;
- const d=at&&!isNaN(at)?at.toLocaleDateString('en-GB')+', '+at.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase():'';
- return `<span class="byi" tabindex="0" data-byn="${esc(n)}" data-byd="${esc(d)}">!</span>`}
-(function(){const st=document.createElement('style');st.textContent='.byi{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1.5px solid #8a94a6;color:#5b6577;font-size:11px;font-weight:700;cursor:pointer;vertical-align:middle;margin-right:4px;user-select:none;line-height:1}.byi:hover,.byi.on{border-color:#1f4e79;color:#1f4e79;background:#e8f1fa}#byTip{position:fixed;z-index:99999;background:#fff;color:#1b2230;border:1px solid #c9d2df;border-radius:7px;padding:6px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap;pointer-events:none}@media print{.byi,#byTip{display:none!important}}';document.head.appendChild(st);
+function byEdit(o){if(!o||typeof o!=='object')return;let w='';try{w=actWho()}catch(_){}(o.eds=o.eds||[]).push({by:w,at:Date.now()});if(o.eds.length>20)o.eds=o.eds.slice(-20)}
+const byFmt=v=>{const at=v?new Date(+v||Date.parse(v)):null;return at&&!isNaN(at)?at.toLocaleDateString('en-GB')+', '+at.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase():''};
+function byI(o){if(!o)return '';const n=byName(o.by),d=byFmt(o.at),E=(o.eds||[]).slice(-5).map(x=>(byName(x.by)||'not recorded')+' · '+byFmt(x.at)).join('\n');
+ return `<span class="byi${E?' ed':''}" tabindex="0" data-byn="${esc(n)}" data-byd="${esc(d)}" data-bye="${esc(E)}">!</span>`}
+(function(){const st=document.createElement('style');st.textContent='.byi{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1.5px solid #8a94a6;color:#5b6577;font-size:11px;font-weight:700;cursor:pointer;vertical-align:middle;margin-right:4px;user-select:none;line-height:1}.byi.ed{border-color:#d97706;color:#b45309;background:#fff4e0}.byi:hover,.byi.on{border-color:#1f4e79;color:#1f4e79;background:#e8f1fa}#byTip{position:fixed;z-index:99999;background:#fff;color:#1b2230;border:1px solid #c9d2df;border-radius:7px;padding:6px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap;pointer-events:none}@media print{.byi,#byTip{display:none!important}}';document.head.appendChild(st);
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.byi');let tip=document.getElementById('byTip');document.querySelectorAll('.byi.on').forEach(x=>{if(x!==b)x.classList.remove('on')});
   if(!b){if(tip)tip.remove();return}e.stopPropagation();e.preventDefault();if(b.classList.contains('on')){b.classList.remove('on');if(tip)tip.remove();return}
   b.classList.add('on');if(!tip){tip=document.createElement('div');tip.id='byTip';document.body.appendChild(tip)}
-  const n=b.dataset.byn,d=b.dataset.byd;tip.innerHTML=n?'Created by <b></b>'+(d?'<br><span></span>':''):'Created by: not recorded'+(d?'<br><span></span>':'');if(n)tip.querySelector('b').textContent=n;if(d)tip.querySelector('span').textContent=d;
+  const n=b.dataset.byn,d=b.dataset.byd;tip.innerHTML=n?'Created by <b></b>'+(d?'<br><span></span>':''):'Created by: not recorded'+(d?'<br><span></span>':'');if(n)tip.querySelector('b').textContent=n;if(d)tip.querySelector('span').textContent=d;const E=(b.dataset.bye||'').split('\n').filter(Boolean);E.forEach(x=>{const r=document.createElement('div');r.style.cssText='border-top:1px solid #e4e8ef;margin-top:4px;padding-top:4px';r.append('Edited by ');const bb=document.createElement('b');bb.textContent=x.split(' · ')[0];r.append(bb);const sp=document.createElement('div');sp.textContent=x.split(' · ').slice(1).join(' · ');r.append(sp);tip.append(r)});
   const r=b.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;let x=r.left-w-8;if(x<4)x=r.right+8;let y=r.top+r.height/2-h/2;y=Math.max(4,Math.min(y,innerHeight-h-4));tip.style.left=x+'px';tip.style.top=y+'px'},true);
  addEventListener('scroll',()=>{const t=document.getElementById('byTip');if(t)t.remove();document.querySelectorAll('.byi.on').forEach(x=>x.classList.remove('on'))},true)})();
 try{byInit();save()}catch(e){console.error(e)}
