@@ -3859,7 +3859,8 @@ function spCard(){const bf=(spSt().bldF||{})[S.cur],pp=prop();return `<div class
 /* ================= Activity log — what was done in the app ================= */
 let ACT_SNAP=null;
 function actWho(){try{return (typeof SPX!=='undefined'&&SPX.acct&&SPX.acct.username)||'This computer'}catch(_){return 'This computer'}}
-function actLog(text,propId,extra){S.activity=S.activity||[];S.activity.push({t:new Date().toISOString(),who:actWho(),p:propId||S.cur||'',x:text,...(extra||{})});if(S.activity.length>3000)S.activity.splice(0,S.activity.length-3000)}
+const actAutoSP=x=>/(Uploaded to SharePoint|updated in SharePoint)/i.test(String(x||''));
+function actLog(text,propId,extra){if(actAutoSP(text))return;S.activity=S.activity||[];S.activity.push({t:new Date().toISOString(),who:actWho(),p:propId||S.cur||'',x:text,...(extra||{})});if(S.activity.length>3000)S.activity.splice(0,S.activity.length-3000)}
 function actKeyed(){const m={},put=(k,o)=>{m[k]=o};
  (S.receipts||[]).forEach(r=>put('r:'+r.id,{p:r.propId,l:'Receipt '+r.no+(r.unit?' (unit '+r.unit+')':''),h:JSON.stringify(r),v:r.void}));
  (S.cheques||[]).forEach(c=>put('c:'+c.id,{p:c.propId,l:'Cheque '+c.chqNo+(c.unit?' (unit '+c.unit+')':''),h:JSON.stringify(c),st:c.status}));
@@ -6074,10 +6075,12 @@ function chqNote302(){S.settings=S.settings||{};if(S.settings.chqNote302)return;
  if(c&&!String(c.notice||'').trim()){c.notice='Received as bank transfer';c.setDate=c.setDate||'2026-11-25';c.setAmt=c.setAmt||27500;c.setRef=c.setRef||'891-100046'}
  (S.cheques||[]).forEach(x=>{if(/^\s*re[a-z]*ve?d\s+as\s+bank\s+transfer\s*$/i.test(x.notice||'')&&x.notice!=='Received as bank transfer')x.notice='Received as bank transfer'});
  S.settings.chqNote302=1;save()}
+function actNoSP(){S.settings=S.settings||{};if(S.settings.actNoSP)return;S.activity=(S.activity||[]).filter(a=>!actAutoSP(a&&a.x));S.settings.actNoSP=1;save()}
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 try{rc504x()}catch(e){console.error(e)}
 try{chqNote302()}catch(e){console.error(e)}
+try{actNoSP()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
 (function patchLandlord891(){const p=(S.properties||[]).find(x=>x.id==='P-891');if(p&&p.landlord==='MR. ABDULLA SAIF RASHED AL NUAIMIM'){p.landlord='MR. ABDULLA SAIF RASHED MOHAMMED ALNUAIMI';save()}})();
 (function patchTenant101(){})();
