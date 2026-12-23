@@ -6076,11 +6076,17 @@ function chqNote302(){S.settings=S.settings||{};if(S.settings.chqNote302)return;
  (S.cheques||[]).forEach(x=>{if(/^\s*re[a-z]*ve?d\s+as\s+bank\s+transfer\s*$/i.test(x.notice||'')&&x.notice!=='Received as bank transfer')x.notice='Received as bank transfer'});
  S.settings.chqNote302=1;save()}
 function actNoSP(){S.settings=S.settings||{};if(S.settings.actNoSP)return;S.activity=(S.activity||[]).filter(a=>!actAutoSP(a&&a.x));S.settings.actNoSP=1;save()}
+function tts716(){S.settings=S.settings||{};if(S.settings.tts716)return;S.contracts=S.contracts||[];
+ if(!S.contracts.some(c=>c.propId==='P-891'&&/TTS-716|CDN-108-6870/.test(String(c.contractNo||'')+' '+String(c.note||'')))){
+  S.contracts.push({id:uid(),propId:'P-891',supplier:'Talent Technical Services Co. LLC',service:'Fire & Life Safety AMC',contractNo:'TTS-716 / CDN-108-6870',start:'2026-11-16',end:'2027-11-15',value:11450,vat:false,freq:'y',notice:60,autoRenew:false,contact:'',phone:'02-6678340',email:'talent@ttsuae.com',status:'Active',note:'Abu Dhabi Civil Defence Maintenance Services Agreement (building fire & life-safety systems), ADCD building no. CDN-108-6870, signed 16/11/2026, valid 1 year. Contract value AED 11,450 fixed (spare parts not included). 4 inspections per contract year, recorded in the ADCD system. Contract issued by TTS on 18/11/2026 (email "Civil Defense Contract _ Nour Aldain, Asteco Building 891, Raha, TTS-716"). ADCD inspection application on hold pending FLS TPI report / Civil Defence approved shop drawing (Dec 2026).',files:[],payments:[],inspections:[]});
+  try{actLog('Supplier contract added: Talent Technical Services – Fire & Life Safety AMC (TTS-716), 16/11/2026–15/11/2027, AED 11,450','P-891')}catch(_){}}
+ S.settings.tts716=1;save()}
 function fee2265(){S.settings=S.settings||{};if(S.settings.fee2265)return;const p=(S.properties||[]).find(x=>x.id==='P-2265'||String(x.short||'').trim()==='2265');if(!p)return;p.feePct=5;delete p.feeVat;S.settings.fee2265=1;save()}
 try{fee2265()}catch(e){console.error(e)}
 try{rc504x()}catch(e){console.error(e)}
 try{chqNote302()}catch(e){console.error(e)}
 try{actNoSP()}catch(e){console.error(e)}
+try{tts716()}catch(e){console.error(e)}
 (function fee5257(){S.settings=S.settings||{};if(S.settings._fee5257)return;const id=bldId('5257');if(!id)return;const p=S.properties.find(x=>x.id===id);p.feePct=2.5;S.settings._fee5257=1;save()})();
 (function patchLandlord891(){const p=(S.properties||[]).find(x=>x.id==='P-891');if(p&&p.landlord==='MR. ABDULLA SAIF RASHED AL NUAIMIM'){p.landlord='MR. ABDULLA SAIF RASHED MOHAMMED ALNUAIMI';save()}})();
 (function patchTenant101(){})();
