@@ -1154,7 +1154,7 @@ const SEED={"properties": [{"id": "P-891", "no": "P-891", "short": "891", "landl
 const KEY='nas_pms_v1';
 const MODES=['Cash','Cheque','Bank Transfer','Card'];
 const DESCS=['Rent','Rent Payment','Rental Payment – 1st Instalment','Rental Payment – 2nd Instalment','Rental Payment – 3rd Instalment','Rental Payment – 4th Instalment','Rental Payment – 5th Instalment','Rental Payment – 6th Instalment','Rental Payment – 7th Instalment','Rental Payment – 8th Instalment','Rental Payment – 9th Instalment','Rental Payment – 10th Instalment','Tenancy Contract Renewal Fee','Tenancy Contract Fee','Cheque Handling Fee','Additional Parking Fee','Security Deposit (Refundable 5%)','Maintenance Fee','Ejari / Registration Fee','Cheque Replacement','Other'];
-const CHQ_STATUS=['Received','Deposited','Cleared','Bounced','Returned','Deleted'];
+const CHQ_STATUS=['Received','Deposited','Cleared','Bounced','Returned','Deleted','Not Applied'];
 const COLS=[ // key, header (as in the Excel property list), numeric?, hiddenInPrint
  ['unit','Unit #'],['type','Unit Type'],['sqm','Sqm',1],['lease','Lease'],['tenant','Tenant Name'],['start','Start Date','d'],['end','End Date','d'],
  ['tawthiq','Tawthiq Amount',1],['actual','Actual Amount',1],['nextRent','Next Rent',1,1],['aver','AVER.MAIN 1/7',0,1],['parking','Parking No'],['note','Note'],['phone','Phone number'],['deposit','S. deposit',1],['status','Status']];
@@ -5446,6 +5446,13 @@ function askNB01(){S.settings=S.settings||{};if(S.settings.dNB01)return;if(docum
  const o=modal(`<h3>Add buildings 2265 and Villa 84</h3><p class="hint">Building 2265 (Al Ain – Musaffah) and Villa 84 (units, tenants, cheques, Rent Collection, maintenance) are stored locked in this online copy. Enter the company password once to add them.</p><label>Password</label><input type="password" id="pwNB" autocomplete="off">`,()=>{const v=$('#pwNB',o).value.trim();if(!v){toast('Enter the password');return false}
   unlockNB01(v).then(()=>{o.remove()}).catch(e=>{console.error(e);toast('Wrong password')});return false},'Add buildings');setTimeout(()=>{const i=$('#pwNB',o);if(i)i.focus()},50)}
 setTimeout(()=>{try{askNB01()}catch(e){console.error(e)}},9000);
+/* Building C21 (new, Jan 2027): units, tenants, cash payment schedule and internal contracts are read once from the private SharePoint file App Data › C21_import.json (no tenant data in this code) */
+async function c21Import(){S.settings=S.settings||{};if(S.settings.dC21)return;if(!spOn()||document.querySelector('.ov')){setTimeout(c21Import,15000);return}
+ try{const m=await gf('/drives/'+SPX.drive+'/root:/'+spEnc(CL.dir()+'/C21_import.json'));if(!m)return;const r=await fetch(m['@microsoft.graph.downloadUrl']);if(!r.ok)return;const D=await r.json();
+  const b=D.B[0],recs=b.T.filter(t=>t.fileRec).map(t=>({unit:t.unit,name:t.name,rec:t.fileRec}));b.T.forEach(t=>delete t.fileRec);
+  loadNewB(D);let nf=0;for(const x of recs){const t=S.tenants.find(z=>z.propId===b.P.id&&String(z.unit)===String(x.unit)&&z.name===x.name);if(!t)continue;t.files=t.files||[];if(t.files.includes(x.rec.id))continue;await IDB.put(x.rec);t.files.push(x.rec.id);nf++}
+  S.settings.dC21=1;try{actLog('Building C21 added: '+b.U.length+' units, '+b.T.length+' tenants, '+b.C.length+' cash payments, '+nf+' internal contracts',b.P.id)}catch(_){}save();render()}catch(e){console.error(e);setTimeout(c21Import,60000)}}
+setTimeout(()=>{try{c21Import()}catch(e){console.error(e)}},12000);
 
 
 const R5257OLD=[];
