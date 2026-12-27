@@ -5481,6 +5481,14 @@ async function c21Upd1(){S.settings=S.settings||{};if(S.settings.dC21u1)return;i
   S.stmt=S.stmt||{};S.stmt.open=S.stmt.open||{};S.stmt.open[pid]=X.open||0;
   S.settings.dC21u1=1;try{actLog('C21 updated from Property List: '+X.U.length+' units ('+X.U.filter(u=>u.hl).length+' yellow), '+nt+' new tenants, '+X.C.length+' cash payments (replaced '+removed+'), '+nf+' tenancy contracts, Rent Collection opening balance '+(X.open||0),pid)}catch(_){}save();render()}catch(e){console.error(e);setTimeout(c21Upd1,60000)}}
 setTimeout(()=>{try{c21Upd1()}catch(e){console.error(e)}},16000);
+/* P-891 unit 402: renewed Tawtheeq 20250000701611 (17/11/2026 – 16/11/2027, AED 120,000) — lease renewed and the contract attached to the tenant (file already in App Data › Files) */
+function t402ren(){S.settings=S.settings||{};if(S.settings.d402r27)return;const pid='P-891',u=units(pid).find(x=>String(x.unit)==='402');if(!u){S.settings.d402r27=1;return}
+ const t=S.tenants.find(x=>x.propId===pid&&String(x.unit)==='402'&&tenantCurrent(x));
+ if((u.end||'')<'2027-11-16'){S.renewals=(S.renewals||[]).filter(r=>!(r.propId===pid&&String(r.unit)==='402'));applyRenewal({propId:pid,unit:'402',start:'2026-11-17',end:'2027-11-16',rent:120000,note:''})}
+ u.status='Occupied';
+ if(t){t.docs=t.docs||[];if(!t.docs.some(d=>d.id==='t402pp03'))t.docs.push({id:'t402pp03',name:'Tenancy contract 20250000701611 (2026-2027).pdf',type:'application/pdf',size:235998,kind:'Tenancy contract',cn:'20250000701611',added:Date.now(),verified:true})}
+ S.settings.d402r27=1;try{actLog('Unit 402 renewed 17/11/2026 – 16/11/2027 (AED 120,000) and tenancy contract 20250000701611 attached',pid)}catch(_){}save()}
+setTimeout(()=>{try{t402ren()}catch(e){console.error(e)}},8000);
 
 
 const R5257OLD=[];
