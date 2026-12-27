@@ -2187,11 +2187,11 @@ function vTen(){
      if(!paid&&!hasDoc)return '<span class="tag mut">none</span>';
      const bal=PARK_FEE-paid,MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],due=last?addMonthsISO(last,1):'';
      return '<span class="tag grn">Has parking</span>'+(paid?'<br><span class="tag">Paid AED '+fn(paid)+'</span>':'')+(paid&&bal>0?'<br><span class="tag amb">Balance AED '+fn(bal)+(due?' · due '+MN[+due.slice(5,7)-1]+' '+due.slice(0,4):'')+'</span>':'')})()}</td>
-   <td>${tenantCurrent(t)?'<span class="tag grn">Current</span>':'<span class="tag mut">Not in unit</span>'}${tenantCurrent(t)&&pendRen(t.propId,t.unit)?'<br><span class="tag amb">Renewal from '+fd(pendRen(t.propId,t.unit).start)+'</span>':''}${(()=>{if(!tenantCurrent(t))return '';const uu=units(t.propId).find(x=>String(x.unit)===String(t.unit));const nt=uu&&uu.note?String(uu.note).trim():'';if(!nt)return '';
-    return '<div class="hint" style="margin-top:3px">'+esc(nt)+'</div>'})()}</td><td>${tenantCurrent(t)?`<button class="btn sm" data-rn="${esc(t.unit)}">Renew</button> `:''}<button class="btn sm pri" data-ac="${t.id}">Account</button> <button class="btn sm" data-e="${t.id}">Edit</button> <button class="btn sm danger" data-d="${t.id}">Delete</button></td></tr>`}).join('')||'<tr><td colspan=12 class="hint">No tenants</td></tr>'};
+   <td>${tenantCurrent(t)?'<span class="tag grn">Current</span>':(t.vacated?'<span class="tag mut">Vacated '+fd(t.vacated)+'</span>'+(t.vacNote?'<div class="hint" style="margin-top:3px">'+esc(t.vacNote)+'</div>':''):'<span class="tag mut">Not in unit</span>')}${tenantCurrent(t)&&pendRen(t.propId,t.unit)?'<br><span class="tag amb">Renewal from '+fd(pendRen(t.propId,t.unit).start)+'</span>':''}${(()=>{if(!tenantCurrent(t))return '';const uu=units(t.propId).find(x=>String(x.unit)===String(t.unit));const nt=uu&&uu.note?String(uu.note).trim():'';if(!nt)return '';
+    return '<div class="hint" style="margin-top:3px">'+esc(nt)+'</div>'})()}</td><td>${tenantCurrent(t)?`<button class="btn sm" data-rn="${esc(t.unit)}">Renew</button> <button class="btn sm" data-vac="${t.id}">Vacate</button> `:''}<button class="btn sm pri" data-ac="${t.id}">Account</button> <button class="btn sm" data-e="${t.id}">Edit</button> <button class="btn sm danger" data-d="${t.id}">Delete</button></td></tr>`}).join('')||'<tr><td colspan=12 class="hint">No tenants</td></tr>'};
  draw();
  $('#tqi').oninput=e=>{tq=e.target.value;draw()};$('#tfs').onchange=e=>{tsel=e.target.value;draw()};
- $('#tt').onclick=e=>{const rn=e.target.closest('[data-rn]');if(rn){renewForm(S.cur,rn.dataset.rn);return}const ac=e.target.closest('[data-ac]');if(ac){tenantAccount(S.tenants.find(x=>x.id===ac.dataset.ac));return}const ph=e.target.closest('[data-ph]');if(ph){const t0=S.tenants.find(x=>x.id===ph.dataset.ph);if(t0)modal(`<h3>${esc(t0.name)}</h3><div style="text-align:center"><img src="${t0.photo}" style="max-height:420px;border-radius:12px;border:1px solid var(--line)"></div>`,null);return}const b=e.target.closest('[data-e]'),d=e.target.closest('[data-d]');if(b)tenantForm(S.tenants.find(x=>x.id===b.dataset.e));if(d)deleteTenant(S.tenants.find(x=>x.id===d.dataset.d),()=>render())};
+ $('#tt').onclick=e=>{const vc=e.target.closest('[data-vac]');if(vc){vacateTenant(S.tenants.find(x=>x.id===vc.dataset.vac));return}const rn=e.target.closest('[data-rn]');if(rn){renewForm(S.cur,rn.dataset.rn);return}const ac=e.target.closest('[data-ac]');if(ac){tenantAccount(S.tenants.find(x=>x.id===ac.dataset.ac));return}const ph=e.target.closest('[data-ph]');if(ph){const t0=S.tenants.find(x=>x.id===ph.dataset.ph);if(t0)modal(`<h3>${esc(t0.name)}</h3><div style="text-align:center"><img src="${t0.photo}" style="max-height:420px;border-radius:12px;border:1px solid var(--line)"></div>`,null);return}const b=e.target.closest('[data-e]'),d=e.target.closest('[data-d]');if(b)tenantForm(S.tenants.find(x=>x.id===b.dataset.e));if(d)deleteTenant(S.tenants.find(x=>x.id===d.dataset.d),()=>render())};
  $('#tabC').onclick=()=>{ttab='cur';vTen()};$('#tabO').onclick=()=>{ttab='old';vTen()};
  $('#tt').addEventListener('click',async e=>{const b=e.target.closest('[data-pko],[data-pkd]');if(!b)return;e.stopPropagation();
   const id=b.dataset.pko||b.dataset.pkd,rec=await IDB.get(id).catch(()=>null);if(!rec){toast('File not found in this browser');return}
@@ -2204,6 +2204,14 @@ function vTen(){
  $('#tNoId').onclick=missingEidMsg;$('#tBulk').onclick=bulkAttachTC;$('#tTH').onclick=exportTH;
  $('#tExp').onclick=exportTenants;;
 }
+/* vacate: tenant leaves the unit — unit becomes Vacant in the Property List and the tenant moves to Old tenants (nothing else is deleted) */
+function vacateTenant(t){if(!t)return;
+ modal(`<h3>Vacate ${esc(t.name)} — Unit ${esc(t.unit)}</h3><p class="hint">The unit will show Vacant in the Property List and ${esc(t.name)} moves to Old tenants. Payments, receipts and files are kept.</p>
+  <label>Vacate date<input type="date" id="vDt" value="${todayISO()}"></label><label>Note (optional)<input id="vNt" placeholder="e.g. keys returned, deposit refunded"></label>`,ov=>{
+  const dt=$('#vDt',ov).value;if(!dt){toast('Enter the vacate date');return false}
+  const u=units(t.propId).find(x=>String(x.unit)===String(t.unit));if(u){u.tenant='';u.phone='';u.status='Vacant'}
+  t.vacated=dt;t.vacNote=$('#vNt',ov).value.trim();try{actLog('Tenant vacated: '+t.name+' – unit '+t.unit+' on '+fd(dt),t.propId)}catch(_){}
+  save();toast(t.name+' moved to Old tenants');render()},'Vacate')}
 function deleteTenant(t,done){
  if(!t||!confirm('Delete tenant '+t.name+'?'+((t.files||[]).length?' Their Emirates ID copies will also be deleted.':'')))return;
  let clear=false;if(t.unit&&tenantCurrent(t))clear=confirm('Unit '+t.unit+' still shows '+t.name+' as the tenant.\n\nOK = also clear the unit in the Property List (set to Vacant)\nCancel = leave the Property List as it is');
