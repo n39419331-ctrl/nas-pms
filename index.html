@@ -1977,7 +1977,7 @@ async function buildPDC(C,pid){const z=await JSZip.loadAsync(tplBytes('a_tpl_pdc
   x=x.replace(/<dimension ref="[^"]*"\/>/,`<dimension ref="A1:W${last}"/>`);
   z.file('xl/worksheets/sheet1.xml',x,{createFolders:false});
   return {z,name:'Property_Unit_Status_and_Tenant_Payment_Schedule_'+fsafe(p.short||p.no)+'_'+fd(todayISO()).replace(/\//g,'.')+'.xlsx'}}finally{S.cur=old}}
-async function exportPDC(C){if(ownMeta(S.cur,'pdc'))return ownExport('pdc',C);try{if(PCD_OWN[S.cur]&&!XLX.cap){const b=await buildPcdOwn(S.cur,C),p=prop(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PCD '+(p.short||p.no)+' '+fd(todayISO()).replace(/\//g,'.')+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500);toast('Excel exported');return}const {z,name}=await buildPDC(C);await saveXlsx(z,name);toast('Excel exported')}catch(e){console.error(e);toast('Could not create the Excel file')}}
+async function exportPDC(C){if(ownMeta(S.cur,'pdc'))return ownExport('pdc',C);try{if(PCD_OWN[S.cur]&&!XLX.cap){const b=await buildPcdOwn(S.cur,C),p=prop();if(XPDF.on){await xpdfFromBlob(b,'PCD '+(p.short||p.no)+' '+fd(todayISO()).replace(/\//g,'.')+'.xlsx');return}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PCD '+(p.short||p.no)+' '+fd(todayISO()).replace(/\//g,'.')+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500);toast('Excel exported');return}const {z,name}=await buildPDC(C);await saveXlsx(z,name);toast('Excel exported')}catch(e){console.error(e);toast('Could not create the Excel file')}}
 /* clearing a cheque: ask for the deposit slip and attach it to the cheque */
 function askSlip(c){if(!c)return;const o=modal(`<h3>Cheque ${esc(c.chqNo)} cleared — attach the deposit slip</h3><p class="hint">Unit ${esc(c.unit||'')} · ${esc(c.payer||'')} · AED ${fa(c.amount)}${(c.depFiles||[]).length?' · already has '+c.depFiles.length+' slip file(s)':''}</p>
  <div class="grid g3"><div><label>Deposit date</label><input type="date" id="asD" value="${esc(c.depositDate||todayISO())}"></div><div><label>Cleared date</label><input type="date" id="asC" value="${esc(c.clearedDate||todayISO())}"></div></div>
@@ -4132,6 +4132,51 @@ const xlGet=(pid,k)=>k==='pdc'?(S.settings.pdcX||{})[pid]:xlMap(pid)[k];
 const xlSet=(pid,k,v)=>{if(k==='pdc'){S.settings.pdcX=S.settings.pdcX||{};if(v)S.settings.pdcX[pid]=v;else delete S.settings.pdcX[pid]}else{if(v)xlMap(pid)[k]=v;else delete xlMap(pid)[k]}};
 const xlAutoOn=()=>S.settings.pdcAuto!==false;
 (function xlCapHook(){const o=saveXlsx;saveXlsx=async function(z,name){if(XLX.cap){XLX.cap.z=z;XLX.cap.name=name;return}return o.apply(this,arguments)}})();
+/* ---------- Download PDF (all sections): the app makes the same Excel as "Export Excel", Microsoft (SharePoint) converts that exact file to PDF — A4 landscape, fitted to page width ---------- */
+const XPDF={on:false,t:0};
+const XPDF_BTNS=[['bExp','#bExp'],['cExp','#cExp'],['tExp','#tExp'],['sExp','#sExp'],['eExp','#eExp'],['kXl','#kXl'],['mrRegX','#mrRegX'],['car','button[onclick="carExport()"]']];
+async function xpdfPageSetup(blob){const z=await JSZip.loadAsync(blob);const F=Object.keys(z.files).filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+ for(const n of F){let x=await z.file(n).async('string');
+  // fit to page: <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+  if(/<pageSetUpPr\b/.test(x))x=x.replace(/<pageSetUpPr\b([^>]*?)\/>/,(m,a)=>'<pageSetUpPr'+a.replace(/\sfitToPage="[^"]*"/,'')+' fitToPage="1"/>');
+  else if(/<sheetPr\b[^>]*\/>/.test(x))x=x.replace(/<sheetPr\b([^>]*)\/>/,'<sheetPr$1><pageSetUpPr fitToPage="1"/></sheetPr>');
+  else if(/<sheetPr\b[^>]*>/.test(x))x=x.replace(/<\/sheetPr>/,'<pageSetUpPr fitToPage="1"/></sheetPr>');
+  else x=x.replace(/(<worksheet\b[^>]*>)/,'$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+  // A4 landscape, 1 page wide
+  const ps='<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
+  if(/<pageSetup\b[^>]*\/>/.test(x))x=x.replace(/<pageSetup\b[^>]*\/>/,ps);
+  else if(/<pageSetup\b[^>]*>[\s\S]*?<\/pageSetup>/.test(x))x=x.replace(/<pageSetup\b[^>]*>[\s\S]*?<\/pageSetup>/,ps);
+  else if(/<pageMargins\b[^>]*\/>/.test(x))x=x.replace(/(<pageMargins\b[^>]*\/>)/,'$1'+ps);
+  else{const after=x.match(/<(headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b/);
+   const pm='<pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'+ps;
+   x=after?x.slice(0,after.index)+pm+x.slice(after.index):x.replace(/<\/worksheet>/,pm+'</worksheet>')}
+  z.file(n,x)}
+ return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'})}
+async function xpdfFromBlob(blob,name){XPDF.on=false;
+ if(!spOn()){toast('PDF needs SharePoint — sign in to SharePoint (Settings) and try again');return}
+ const pdfName=String(name||'Report').replace(/\.xlsx$/i,'')+'.pdf';toast('Making PDF…');let it=null;
+ try{const b=await xpdfPageSetup(blob);
+  it=await clPutBlob(CL.dir()+'/_pdf/'+uid()+'.xlsx',b,null,true);if(!it||!it.id)throw new Error('upload failed');
+  const tk=await spToken();let r=null;
+  for(let i=0;i<4;i++){r=await fetch('https://graph.microsoft.com/v1.0/drives/'+SPX.drive+'/items/'+it.id+'/content?format=pdf',{headers:{Authorization:'Bearer '+tk}});if(r.ok)break;await new Promise(q=>setTimeout(q,1500))}
+  if(!r||!r.ok)throw new Error('SharePoint '+(r&&r.status));
+  const pdf=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));a.download=pdfName;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},3000);
+  XPDF.done=Date.now();toast('PDF downloaded — '+pdfName)}
+ catch(e){console.error('PDF',e);toast('Could not make the PDF: '+(e.message||e))}
+ finally{if(it&&it.id){try{const tk=await spToken();await fetch('https://graph.microsoft.com/v1.0/drives/'+SPX.drive+'/items/'+it.id,{method:'DELETE',headers:{Authorization:'Bearer '+tk}})}catch(_){}}}}
+(function xpdfHook(){const o=saveXlsx;saveXlsx=async function(z,name){if(XPDF.on&&!XLX.cap&&Date.now()-XPDF.t<120000){const b=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'});return xpdfFromBlob(b,name)}return o.apply(this,arguments)}})();
+function xpdfWrapXLSX(){if(window.XLSX&&!XLSX._xpdf){const w=XLSX.writeFile;XLSX.writeFile=function(wb,name,opt){if(XPDF.on&&Date.now()-XPDF.t<120000){const ar=XLSX.write(wb,{bookType:'xlsx',type:'array'});return xpdfFromBlob(new Blob([ar],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name)}return w.call(XLSX,wb,name,opt)};XLSX._xpdf=1}}
+function xpdfDecorate(){const m=document.getElementById('main');if(!m)return;
+ ['bPdf','sPdf','pp'].forEach(id=>{const e=m.querySelector('#'+id);if(e&&e.style.display!=='none')e.style.display='none'});
+ XPDF_BTNS.forEach(([k,sel])=>{const b=m.querySelector(sel);if(!b||b.nextElementSibling&&b.nextElementSibling.dataset&&b.nextElementSibling.dataset.xpdf)return;
+  const n=document.createElement('button');n.className='btn';n.type='button';n.dataset.xpdf=k;n.textContent='Download PDF';b.after(n)})}
+document.addEventListener('click',e=>{const n=e.target.closest&&e.target.closest('[data-xpdf]');if(!n)return;e.preventDefault();const B=XPDF_BTNS.find(x=>x[0]===n.dataset.xpdf),b=B&&document.querySelector('#main '+B[1]);if(!b)return;
+ if(!spOn()){toast('PDF needs SharePoint — sign in to SharePoint (Settings) and try again');return}
+ xpdfWrapXLSX();XPDF.on=true;XPDF.t=Date.now();const t0=toast;toast=function(m){if(/excel/i.test(String(m||''))&&XPDF.t&&Date.now()-XPDF.t<120000)return;return t0.apply(this,arguments)};setTimeout(()=>{toast=t0},125000);
+ const restore=setInterval(()=>{if(XPDF.done&&XPDF.done>=XPDF.t){clearInterval(restore);setTimeout(()=>{toast=t0},1500)}},500);setTimeout(()=>clearInterval(restore),125000);
+ b.click()},true);
+(function(){const go=()=>{const m=document.getElementById('main');if(!m){setTimeout(go,500);return}xpdfDecorate();new MutationObserver(()=>xpdfDecorate()).observe(m,{childList:true,subtree:true})};go()})();
+
 async function xlBuild(k){const K=XL_KINDS.find(x=>x[0]===k),t0=toast;XLX.cap={};toast=()=>{};try{await K[3]()}finally{toast=t0}const c=XLX.cap;XLX.cap=null;if(!c.z)throw new Error(K[1]+' Excel could not be made');
  return c.z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'})}
 /* PCD REPORT LIST — the building's own PDC layout and colours (146, 5257) */
