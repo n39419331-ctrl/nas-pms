@@ -5543,14 +5543,14 @@ setTimeout(()=>{try{c21Upd1()}catch(e){console.error(e)}},16000);
 /* Office updates (cheques etc.) prepared by Claude: read from private SharePoint App Data › pending_updates.json; each item is applied once (its id is remembered) */
 async function pendUpd(){S.settings=S.settings||{};if(!spOn()||document.querySelector('.ov')){setTimeout(pendUpd,20000);return}
  try{const m=await gf('/drives/'+SPX.drive+'/root:/'+spEnc(CL.dir()+'/pending_updates.json'));if(!m)return;const r=await fetch(m['@microsoft.graph.downloadUrl']);if(!r.ok)return;const X=await r.json();
-  const done=S.settings.pendDone=S.settings.pendDone||{};let n=0;
+  const done=S.settings.pendDone=S.settings.pendDone||{};let n=0,na=0;
   for(const it of (X.items||[])){if(!it.id||done[it.id])continue;
    let fid='';if(it.file){try{const fm=await gf('/drives/'+SPX.drive+'/root:/'+spEnc(CL.dir()+'/'+it.file));const fr=await fetch(fm['@microsoft.graph.downloadUrl']);const b=await fr.blob();
      const data=await new Promise((res,rej)=>{const R=new FileReader();R.onload=()=>res(R.result);R.onerror=rej;R.readAsDataURL(b)});fid=uid();await IDB.put({id:fid,docFile:true,name:it.fileName||it.file,type:b.type||'application/pdf',data})}catch(e){console.error(e);fid=''}}
-   (it.cheques||[]).forEach(c=>{if(S.cheques.some(x=>x.propId===c.propId&&String(x.chqNo)===String(c.chqNo)&&String(x.unit)===String(c.unit)&&x.status!=='Deleted'))return;
+   (it.cheques||[]).forEach(c=>{const ex=S.cheques.find(x=>x.propId===c.propId&&String(x.chqNo)===String(c.chqNo)&&String(x.unit)===String(c.unit)&&x.status!=='Deleted');if(ex){if(fid&&!(ex.files||[]).includes(fid)){ex.files=[...(ex.files||[]),fid];na++}return}
     S.cheques.push({...(c.payFor&&c.payFor!=='Other'?{rcLater:1,rcPosted:0}:{}),id:uid(),receiptNo:'',status:'Received',depositDate:'',clearedDate:'',note:'',method:'Cheque',files:fid?[fid]:[],...c});n++});
    done[it.id]=1;try{actLog(it.log||('Office update '+it.id),it.propId||'')}catch(_){}}
-  if(n||Object.keys(done).length){save();render()}if(n)setTimeout(()=>toast(n+' cheque'+(n>1?'s':'')+' added'),800)}catch(e){console.error(e)}}
+  if(n||na||Object.keys(done).length){save();render();if(na)try{setTimeout(()=>spSync(true,true,!!spSt().auto),3000)}catch(_){}}if(n||na)setTimeout(()=>toast((n?n+' cheque'+(n>1?'s':'')+' added':'')+(n&&na?' · ':'')+(na?'scan attached to '+na+' cheque'+(na>1?'s':''):'')),800)}catch(e){console.error(e)}}
 setTimeout(()=>{try{pendUpd()}catch(e){console.error(e)}},20000);
 /* P-891 unit 402: renewed Tawtheeq 20250000701611 (17/11/2026 – 16/11/2027, AED 120,000) — lease renewed and the contract attached to the tenant (file already in App Data › Files) */
 function t402ren(){S.settings=S.settings||{};if(S.settings.d402r27)return;const pid='P-891',u=units(pid).find(x=>String(x.unit)==='402');if(!u){S.settings.d402r27=1;return}
